@@ -1058,24 +1058,41 @@ public sealed class SonosManager
             _lastRecoveryBadSkips = attempt;
             _lastRecoveryTargetUtc = DateTime.UtcNow;
 
-            await Task.Delay(1500).ConfigureAwait(false);
-            try
+            // Poll for up to ~6 s: a library track can take a few seconds to start, and a
+            // single early check wrongly treated a slow start as another bad track.
+            var started = false;
+            var pausedMeanwhile = false;
+            for (var check = 0; check < 8 && !started && !pausedMeanwhile; check++)
             {
-                var after = await _controller.GetNowPlayingSnapshotAsync().ConfigureAwait(false);
-                if (IsPlayingLike(after.State) && (after.CurrentTrack is not int at || at >= plan.TargetTrack))
+                await Task.Delay(750).ConfigureAwait(false);
+                try
                 {
-                    AppLog.Info($"Playback recovery: playing track {after.CurrentTrack?.ToString() ?? "?"} after seek ({after.State})");
-                    if (string.Equals(_playbackMode, "none", StringComparison.OrdinalIgnoreCase))
-                        _playbackMode = "shuffle";
-                    return true;
+                    var after = await _controller.GetNowPlayingSnapshotAsync().ConfigureAwait(false);
+                    if (after.State is SonosTransportState.PausedPlayback)
+                    {
+                        pausedMeanwhile = true;
+                    }
+                    else if (IsPlayingLike(after.State)
+                             && (after.CurrentTrack is not int at
+                                 || (at >= plan.TargetTrack)))
+                    {
+                        started = true;
+                        AppLog.Info($"Playback recovery: playing track {after.CurrentTrack?.ToString() ?? "?"} after seek ({after.State})");
+                    }
                 }
-
-                if (after.State is SonosTransportState.PausedPlayback)
-                    return true; // paused meanwhile; do not fight it
+                catch (Exception ex)
+                {
+                    AppLog.Warn("Playback recovery check after seek failed", ex);
+                }
             }
-            catch (Exception ex)
+
+            if (pausedMeanwhile)
+                return true; // paused meanwhile; do not fight it
+            if (started)
             {
-                AppLog.Warn("Playback recovery check after seek failed", ex);
+                if (string.Equals(_playbackMode, "none", StringComparison.OrdinalIgnoreCase))
+                    _playbackMode = "shuffle";
+                return true;
             }
 
             AppLog.Info($"Playback recovery: track {plan.TargetTrack} did not play — trying the next one");
