@@ -961,6 +961,8 @@
                                         Click="LibraryRescanButton_Click" />
                                 <Button Content="Force re-read tags" Height="28" Padding="12,0" Margin="8,0,0,0"
                                         Click="LibraryForceRescanButton_Click" />
+                                <Button x:Name="LibraryReindexSonosButton" Content="Reindex Sonos" Height="28" Padding="12,0" Margin="8,0,0,0"
+                                        ToolTip="Rebuild the Sonos music library index" Click="LibraryReindexSonosButton_Click" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

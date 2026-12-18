@@ -3213,6 +3213,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void LibraryReindexSonosButton_Click(object sender, RoutedEventArgs e)
+    {
+        LibraryReindexSonosButton.IsEnabled = false;
+        try
+        {
+            var (ok, message) = await _sonos.ReindexSonosLibraryAsync();
+            SetStatus(message, warn: !ok);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Sonos reindex button failed", ex);
+            SetStatus($"Sonos reindex failed: {ex.Message}", warn: true);
+        }
+        finally
+        {
+            LibraryReindexSonosButton.IsEnabled = true;
+        }
+    }
     private void LibraryRescanButton_Click(object sender, RoutedEventArgs e) => StartLibraryRescan(forceAll: false);
 
     private void LibraryForceRescanButton_Click(object sender, RoutedEventArgs e) => StartLibraryRescan(forceAll: true);

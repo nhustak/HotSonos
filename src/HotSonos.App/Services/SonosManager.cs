@@ -93,6 +93,13 @@ public sealed class SonosManager
     private int _recoverAttemptsInWindow;
     private DateTime _recoverWindowStartUtc = DateTime.MinValue;
 
+    /// <summary>1-based queue index of the last track observed playing (any source that reports it).</summary>
+    private int? _lastPlayingTrackIndex;
+    /// <summary>Resume target of the last bad-track recovery; a later stop before reaching it means more bad tracks.</summary>
+    private int? _lastRecoveryTarget;
+    private int _lastRecoveryBadSkips;
+    private DateTime _lastRecoveryTargetUtc = DateTime.MinValue;
+
     /// <summary>Drops redundant AVTransport GENA (Sonos can flood LastChange with identical payload).</summary>
     private string? _lastGenaNpSignature;
 
@@ -272,6 +279,13 @@ public sealed class SonosManager
             LastNowPlaying = np;
             try { _activity.Apply(ActivitySnapshots.From(np, ActiveGroupLabel, observed)); }
             catch (Exception ex) { AppLog.Warn("Activity observe failed", ex); }
+
+            if (IsPlayingLike(np.State) && np.CurrentTrack is int playingIdx && playingIdx > 0)
+            {
+                _lastPlayingTrackIndex = playingIdx;
+                if (_lastRecoveryTarget is int reached && playingIdx >= reached)
+                    _lastRecoveryTarget = null;
+            }
 
             var sig = GenaNowPlayingSignature(np);
             if (string.Equals(sig, _lastGenaNpSignature, StringComparison.Ordinal))
@@ -823,6 +837,13 @@ public sealed class SonosManager
                 return;
             }
 
+            // 1a) Queue track failed (missing file, unreadable). Sonos may stop on it or
+            // reset its cursor to track 1; Next from there replays the queue from the top.
+            // Resume past the track that failed, using the last index seen playing.
+            if (LooksLikeLibraryTrack(np.TrackUri)
+                && await TryRecoverPastFailedTrackAsync(np).ConfigureAwait(false))
+                return;
+
             // 1) Bad resource / stuck stop mid-queue → skip to next item.
             try
             {
@@ -954,6 +975,124 @@ public sealed class SonosManager
         {
             Interlocked.Exchange(ref _recoverInFlight, 0);
         }
+    }
+
+    /// <summary>
+    /// Resume past a queue track that failed to play. Returns false when the queue
+    /// position is unknown, so the caller falls back to the older Next/Play recovery.
+    /// </summary>
+    private async Task<bool> TryRecoverPastFailedTrackAsync(NowPlaying np)
+    {
+        if (_controller is null)
+            return false;
+
+        var stoppedTrack = np.CurrentTrack;
+        try
+        {
+            var fresh = await _controller.GetNowPlayingSnapshotAsync().ConfigureAwait(false);
+            if (IsPlayingLike(fresh.State))
+                return true; // started again on its own
+            stoppedTrack = fresh.CurrentTrack ?? stoppedTrack;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Playback recovery position read failed", ex);
+        }
+
+        var lastPlaying = _lastPlayingTrackIndex;
+        if (lastPlaying is null && stoppedTrack is null)
+            return false;
+
+        int? total = np.NumberOfTracks ?? _prevQueueTrackTotal;
+        try
+        {
+            total = await _controller.GetQueueTrackCountAsync().ConfigureAwait(false) ?? total;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Playback recovery queue length read failed", ex);
+        }
+
+        // A previous resume target that never started playing means the tracks after it failed too.
+        var badSkips = 0;
+        if (_lastRecoveryTarget is int prevTarget
+            && (lastPlaying is not int lp || lp < prevTarget)
+            && (DateTime.UtcNow - _lastRecoveryTargetUtc).TotalMinutes < 30)
+        {
+            badSkips = _lastRecoveryBadSkips + 1;
+        }
+
+        for (var attempt = badSkips; attempt < badSkips + PlaybackRecoveryPlanner.MaxBadTrackSkips; attempt++)
+        {
+            if (_controller is null)
+                return true;
+            var plan = PlaybackRecoveryPlanner.Plan(lastPlaying, stoppedTrack, total, attempt);
+            if (plan.Action == PlaybackRecoveryAction.Default)
+                return false;
+
+            if (plan.Action == PlaybackRecoveryAction.Reshuffle)
+            {
+                AppLog.Info(
+                    $"Playback recovery: failed track {plan.FailedTrack} has nothing playable after it " +
+                    $"(last playing {lastPlaying?.ToString() ?? "?"}, stopped at {stoppedTrack?.ToString() ?? "?"}, queue {total?.ToString() ?? "?"}) — reshuffling");
+                _lastRecoveryTarget = null;
+                var summary = await ShuffleWithHistoryAsync().ConfigureAwait(false);
+                AppLog.Info($"Playback recovery: reshuffle OK ({summary})");
+                return true;
+            }
+
+            AppLog.Info(
+                $"Playback recovery: track {plan.FailedTrack} failed (last playing {lastPlaying?.ToString() ?? "?"}, " +
+                $"stopped at {stoppedTrack?.ToString() ?? "?"}) — seek track {plan.TargetTrack}");
+            try
+            {
+                await _controller.SeekToTrackAsync(plan.TargetTrack).ConfigureAwait(false);
+                await _controller.PlayAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn($"Playback recovery seek/play track {plan.TargetTrack} failed", ex);
+            }
+
+            _lastRecoveryTarget = plan.TargetTrack;
+            _lastRecoveryBadSkips = attempt;
+            _lastRecoveryTargetUtc = DateTime.UtcNow;
+
+            await Task.Delay(1500).ConfigureAwait(false);
+            try
+            {
+                var after = await _controller.GetNowPlayingSnapshotAsync().ConfigureAwait(false);
+                if (IsPlayingLike(after.State) && (after.CurrentTrack is not int at || at >= plan.TargetTrack))
+                {
+                    AppLog.Info($"Playback recovery: playing track {after.CurrentTrack?.ToString() ?? "?"} after seek ({after.State})");
+                    if (string.Equals(_playbackMode, "none", StringComparison.OrdinalIgnoreCase))
+                        _playbackMode = "shuffle";
+                    return true;
+                }
+
+                if (after.State is SonosTransportState.PausedPlayback)
+                    return true; // paused meanwhile; do not fight it
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Playback recovery check after seek failed", ex);
+            }
+
+            AppLog.Info($"Playback recovery: track {plan.TargetTrack} did not play — trying the next one");
+        }
+
+        AppLog.Info("Playback recovery: too many unplayable tracks in a row — reshuffling");
+        _lastRecoveryTarget = null;
+        try
+        {
+            var summary = await ShuffleWithHistoryAsync().ConfigureAwait(false);
+            AppLog.Info($"Playback recovery: reshuffle OK ({summary})");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Playback recovery reshuffle failed", ex);
+        }
+        return true;
     }
 
     private void OnTopologyEvent(string stateXml) => ApplyZoneGroupState(stateXml, fromHeartbeat: false);
@@ -3527,5 +3666,35 @@ public sealed class SonosManager
             return "";
         var line = message.Split('\r', '\n')[0].Trim();
         return line.Length <= 240 ? line : line[..240];
+    }
+
+    /// <summary>
+    /// Starts a Sonos Music Library reindex on the active coordinator.
+    /// Returns a short status: started, already indexing, or the error.
+    /// </summary>
+    public async Task<(bool Ok, string Message)> ReindexSonosLibraryAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            if (_controller is null)
+                await RefreshAsync(ActiveRoom, ct).ConfigureAwait(false);
+            if (_controller is null)
+                return (false, "No Sonos speakers found.");
+
+            if (await _controller.GetShareIndexInProgressAsync(ct).ConfigureAwait(false))
+            {
+                AppLog.Info("Sonos library reindex: already indexing");
+                return (true, "Sonos is already indexing.");
+            }
+
+            await _controller.RefreshShareIndexAsync(ct).ConfigureAwait(false);
+            AppLog.Info("Sonos library reindex started");
+            return (true, "Sonos reindex started.");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Sonos library reindex failed", ex);
+            return (false, $"Sonos reindex failed: {ex.Message}");
+        }
     }
 }

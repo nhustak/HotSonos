@@ -1412,4 +1412,32 @@ public sealed class SonosController
 
     private static string? ChildValue(XElement parent, string localName) =>
         parent.Descendants().FirstOrDefault(e => e.Name.LocalName == localName)?.Value;
+
+    /// <summary>
+    /// Asks Sonos to reindex its Music Library shares
+    /// (<c>ContentDirectory#RefreshShareIndex</c>). Returns immediately; the index runs on the speaker.
+    /// </summary>
+    public async Task RefreshShareIndexAsync(CancellationToken ct = default) =>
+        await         _soap.InvokeAsync(
+            CoordinatorIp, SonosService.ContentDirectory, "RefreshShareIndex",
+            [new("AlbumArtistDisplayOption", "")], ct).ConfigureAwait(false);
+
+    /// <summary>True while Sonos is rebuilding its Music Library index (<c>ContentDirectory#GetShareIndexInProgress</c>).</summary>
+    public async Task<bool> GetShareIndexInProgressAsync(CancellationToken ct = default)
+    {
+        var response = await _soap.InvokeAsync(
+            CoordinatorIp, SonosService.ContentDirectory, "GetShareIndexInProgress",
+            [], ct).ConfigureAwait(false);
+        var value = SonosSoapClient.ReadValue(response, "IsIndexing")?.Trim();
+        return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Number of tracks in the coordinator's queue (<c>GetMediaInfo</c> NrTracks), or null when unknown.</summary>
+    public async Task<int?> GetQueueTrackCountAsync(CancellationToken ct = default)
+    {
+        var media = await _soap.InvokeAsync(
+            CoordinatorIp, SonosService.AvTransport, "GetMediaInfo",
+            [new("InstanceID", "0")], ct).ConfigureAwait(false);
+        return int.TryParse(SonosSoapClient.ReadValue(media, "NrTracks"), out var n) && n >= 0 ? n : null;
+    }
 }
