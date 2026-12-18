@@ -495,6 +495,14 @@ public sealed class HotSonosDebugTools
             }, JsonOptions);
         }, category: "library");
 
+    [McpServerTool(Name = "reindex_sonos_library")]
+    [Description("Ask Sonos to rebuild its Music Library index (RefreshShareIndex). Reports started or already indexing. Does not rescan the HotSonos SQLite cache.")]
+    public async Task<string> ReindexSonosLibrary() =>
+        await McpActivityLog.RunAsync("reindex_sonos_library", null, async () =>
+        {
+            var (ok, message) = await _state.Sonos.ReindexSonosLibraryAsync().ConfigureAwait(false);
+            return JsonSerializer.Serialize(new { ok, message }, JsonOptions);
+        }, category: "library").ConfigureAwait(false);
     [McpServerTool(Name = "library_search")]
     [Description("Search library cache. Default: title/artist/album/genre/tags/path. Prefixes (one only): T: title, A: artist, TG: tags (all must match), F: format (codec/extension). Max 200.")]
     public string LibrarySearch(
