@@ -243,6 +243,14 @@ public partial class MainWindow : Window
     {
         // Window is usually cancelled into a Hide-to-tray; still persist edits.
         CaptureWindowGeometry();
+        if (HotkeyDuplicateError() is { } duplicateError)
+        {
+            // Never persist duplicate hotkeys (e.g. carried in from an older settings file).
+            AppLog.Warn($"Skipped settings save on close: {duplicateError}");
+            base.OnClosing(e);
+            return;
+        }
+
         try
         {
             CommitWorkingValuesToSettings();
@@ -305,7 +313,6 @@ public partial class MainWindow : Window
 
         FlyoutOnTrackChangeCheckBox.IsChecked = _settings.ShowFlyoutOnTrackChange;
         FlyoutOnActionCheckBox.IsChecked = _settings.ShowFlyoutOnAction;
-        LoadTrayDoubleClickCombo();
         VolumeStepBox.Text = _settings.VolumeStep.ToString();
         LevelPercentBox.Text = _settings.LevelVolumePercent.ToString();
         NightlyResetCheckBox.IsChecked = _settings.NightlyResetEnabled;
@@ -5225,12 +5232,105 @@ public partial class MainWindow : Window
         if (IsModifierKey(key))
             return; // wait for a non-modifier key
 
+        var candidate = new HotkeyConfig
+        {
+            Control = (Keyboard.Modifiers & ModifierKeys.Control) != 0,
+            Alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0,
+            Shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0,
+            Win = (Keyboard.Modifiers & ModifierKeys.Windows) != 0,
+            Key = key.ToString(),
+        };
+
+        var conflict = HotkeyDuplicateChecker.FindConflict(CurrentHotkeySlots(), SlotIdForBox(box, cfg), candidate);
+        if (conflict is not null)
+        {
+            // Keep the previous chord in this box.
+            box.Text = cfg.IsSet ? cfg.ToString() : "";
+            SetStatus(HotkeyDuplicateChecker.CaptureMessage(candidate, conflict), warn: true);
+            return;
+        }
+
         cfg.Control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         cfg.Alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
         cfg.Shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         cfg.Win = (Keyboard.Modifiers & ModifierKeys.Windows) != 0;
         cfg.Key = key.ToString();
         box.Text = cfg.ToString();
+    }
+
+    /// <summary>Every hotkey slot as currently edited in this window (working copies + per-layout hotkeys).</summary>
+    private List<HotkeySlot> CurrentHotkeySlots()
+    {
+        var slots = new List<HotkeySlot>
+        {
+            new("shuffle", "Shuffle library", _shuffle),
+            new("freshStart", "Restart fresh", _freshStart),
+            new("playPause", "Play / Pause", _playPause),
+            new("next", "Next track", _next),
+            new("previous", "Previous track", _previous),
+            new("volumeUp", "Volume up", _volumeUp),
+            new("volumeDown", "Volume down", _volumeDown),
+            new("mute", "Mute", _mute),
+            new("levelVolumes", "Level volumes", _levelVolumes),
+            new("quickTag", "Quick tag", _quickTag),
+            new("quickPlay", "Quick play", _quickPlay),
+            new("failureDiagnostic", "Failure diagnostic", _failureDiagnostic),
+            new("cycleLayouts", "Cycle layouts", _cycleLayouts),
+        };
+
+        for (var i = 0; i < _favHotkeys.Length; i++)
+            slots.Add(new HotkeySlot($"fav:{i}", $"Slot {i + 1}", _favHotkeys[i]));
+
+        var settings = _settings.EnsureShape();
+        foreach (var (id, hotkey) in settings.LayoutHotkeys)
+        {
+            var layout = settings.SpeakerLayouts.FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase));
+            var name = string.IsNullOrWhiteSpace(layout?.Name) ? id : layout!.Name;
+            slots.Add(new HotkeySlot(HotkeySlots.LayoutSlotId(id), $"Layout: {name}", hotkey ?? new HotkeyConfig()));
+        }
+
+        return slots;
+    }
+
+    /// <summary>Stable slot id for the hotkey box being edited, or null when unknown.</summary>
+    private string? SlotIdForBox(TextBox box, HotkeyConfig cfg)
+    {
+        if (ReferenceEquals(box, ControlLayoutHotkeyBox))
+        {
+            foreach (var (id, hotkey) in _settings.EnsureShape().LayoutHotkeys)
+            {
+                if (ReferenceEquals(hotkey, cfg))
+                    return HotkeySlots.LayoutSlotId(id);
+            }
+            return null;
+        }
+
+        if (ReferenceEquals(box, ShuffleHotkeyBox)) return "shuffle";
+        if (ReferenceEquals(box, FreshStartHotkeyBox)) return "freshStart";
+        if (ReferenceEquals(box, PlayPauseHotkeyBox)) return "playPause";
+        if (ReferenceEquals(box, NextHotkeyBox)) return "next";
+        if (ReferenceEquals(box, PreviousHotkeyBox)) return "previous";
+        if (ReferenceEquals(box, VolumeUpHotkeyBox)) return "volumeUp";
+        if (ReferenceEquals(box, VolumeDownHotkeyBox)) return "volumeDown";
+        if (ReferenceEquals(box, MuteHotkeyBox)) return "mute";
+        if (ReferenceEquals(box, LevelVolumesHotkeyBox)) return "levelVolumes";
+        if (ReferenceEquals(box, QuickTagHotkeyBox)) return "quickTag";
+        if (ReferenceEquals(box, QuickPlayHotkeyBox)) return "quickPlay";
+        if (ReferenceEquals(box, FailureDiagnosticHotkeyBox)) return "failureDiagnostic";
+        if (ReferenceEquals(box, CycleLayoutsHotkeyBox)) return "cycleLayouts";
+        for (var i = 0; i < _favHotkeys.Length; i++)
+        {
+            if (ReferenceEquals(cfg, _favHotkeys[i]))
+                return $"fav:{i}";
+        }
+        return null;
+    }
+
+    /// <summary>Duplicate pairs among the hotkeys as currently edited, or null when there are none.</summary>
+    private string? HotkeyDuplicateError()
+    {
+        var duplicates = HotkeyDuplicateChecker.FindDuplicates(CurrentHotkeySlots());
+        return duplicates.Count == 0 ? null : HotkeyDuplicateChecker.SaveMessage(duplicates);
     }
 
     private void ClearHotkey_Click(object sender, RoutedEventArgs e)
@@ -5244,6 +5344,12 @@ public partial class MainWindow : Window
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
+        if (HotkeyDuplicateError() is { } duplicateError)
+        {
+            SetStatus(duplicateError, warn: true);
+            return;
+        }
+
         if (!CommitAndPersist(out var error, out var failures))
         {
             SetStatus(error!, warn: true);
@@ -5268,6 +5374,12 @@ public partial class MainWindow : Window
     private void HideButton_Click(object sender, RoutedEventArgs e)
     {
         // Apply working hotkeys/checkboxes the same way as Save so Hide does not drop edits.
+        if (HotkeyDuplicateError() is { } duplicateError)
+        {
+            SetStatus(duplicateError, warn: true);
+            return;
+        }
+
         if (!CommitAndPersist(out var error, out _))
             SetStatus(error!, warn: true);
 
@@ -5473,8 +5585,6 @@ public partial class MainWindow : Window
             _settings.KeepHouseGrouped = KeepHouseGroupedCheck.IsChecked == true;
         _settings.ShowFlyoutOnTrackChange = FlyoutOnTrackChangeCheckBox.IsChecked == true;
         _settings.ShowFlyoutOnAction = FlyoutOnActionCheckBox.IsChecked == true;
-        if (TrayDoubleClickCombo.SelectedItem is TrayDoubleClickPick pick)
-            _settings.TrayDoubleClickAction = pick.Value;
         _settings.NightlyResetEnabled = NightlyResetCheckBox.IsChecked == true;
         if (TryParseHhmm(NightlyResetTimeBox.Text, out var minutes))
             _settings.NightlyResetMinutes = minutes;
@@ -5913,23 +6023,6 @@ public partial class MainWindow : Window
         if (int.TryParse(WakeIntervalBox.Text, out var interval) && interval is >= 1 and <= 120)
             _settings.WakeStepIntervalMinutes = interval;
         _settings.WakeExpandToHouse = WakeExpandCheckBox.IsChecked == true;
-    }
-
-    private sealed record TrayDoubleClickPick(string Display, string Value)
-    {
-        public override string ToString() => Display;
-    }
-
-    private void LoadTrayDoubleClickCombo()
-    {
-        TrayDoubleClickCombo.Items.Clear();
-        TrayDoubleClickCombo.Items.Add(new TrayDoubleClickPick("Shuffle Music Library", AppSettings.TrayDoubleClickShuffle));
-        TrayDoubleClickCombo.Items.Add(new TrayDoubleClickPick("Open Control", AppSettings.TrayDoubleClickControl));
-        TrayDoubleClickCombo.Items.Add(new TrayDoubleClickPick("Open Library", AppSettings.TrayDoubleClickLibrary));
-        var want = _settings.EnsureShape().TrayDoubleClickAction;
-        TrayDoubleClickCombo.SelectedItem = TrayDoubleClickCombo.Items.OfType<TrayDoubleClickPick>()
-            .FirstOrDefault(p => string.Equals(p.Value, want, StringComparison.OrdinalIgnoreCase))
-            ?? TrayDoubleClickCombo.Items[0];
     }
 
     private bool _controlShuffleBusy;

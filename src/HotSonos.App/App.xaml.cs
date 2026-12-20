@@ -1850,24 +1850,8 @@ public partial class App : System.Windows.Application
         UpdateTrayDynamic();
     }
 
-    /// <summary>Tray icon double-click — Options: shuffle, open Control, or open Library.</summary>
-    private void OnTrayDoubleClick()
-    {
-        var action = _settings.EnsureShape().TrayDoubleClickAction;
-        if (string.Equals(action, AppSettings.TrayDoubleClickControl, StringComparison.OrdinalIgnoreCase))
-        {
-            ShowMainWindowTab("control");
-            return;
-        }
-
-        if (string.Equals(action, AppSettings.TrayDoubleClickLibrary, StringComparison.OrdinalIgnoreCase))
-        {
-            ShowMainWindowTab("library");
-            return;
-        }
-
-        _ = ExecuteActionAsync(HotsonosAction.ShuffleLibrary);
-    }
+    /// <summary>Tray icon double-click always opens the main window. Never shuffles or runs playback.</summary>
+    private void OnTrayDoubleClick() => ShowMainWindow();
 
     private void OnRoomChangedFromWindow(string room)
     {

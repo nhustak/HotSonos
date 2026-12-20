@@ -160,15 +160,6 @@ public sealed class AppSettings
     /// <summary>Pop the Now-Playing flyout when you trigger an action (skip/volume/etc.).</summary>
     public bool ShowFlyoutOnAction { get; set; } = true;
 
-    /// <summary>
-    /// Tray icon double-click: <see cref="TrayDoubleClickShuffle"/>, <see cref="TrayDoubleClickControl"/>, or <see cref="TrayDoubleClickLibrary"/>.
-    /// </summary>
-    public string TrayDoubleClickAction { get; set; } = TrayDoubleClickShuffle;
-
-    public const string TrayDoubleClickShuffle = "shuffle";
-    public const string TrayDoubleClickControl = "control";
-    public const string TrayDoubleClickLibrary = "library";
-
     /// <summary>Keep the flyout on-screen always (updates live).</summary>
     public bool FlyoutPinned { get; set; }
 
@@ -733,12 +724,6 @@ public sealed class AppSettings
         PairingPasswordHash = pairingPassword.Hash;
         PhoneAdbHost = PhoneWirelessDebug.NormalizeHost(PhoneAdbHost);
         PhoneAdbPort = PhoneWirelessDebug.NormalizePort(PhoneAdbPort);
-        TrayDoubleClickAction = (TrayDoubleClickAction ?? "").Trim().ToLowerInvariant() switch
-        {
-            TrayDoubleClickControl => TrayDoubleClickControl,
-            TrayDoubleClickLibrary => TrayDoubleClickLibrary,
-            _ => TrayDoubleClickShuffle,
-        };
         if (!string.Equals(WakeSource, WakeSourceFavorite, StringComparison.OrdinalIgnoreCase))
             WakeSource = WakeSourceShuffle;
         else

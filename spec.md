@@ -274,7 +274,7 @@ Sonos speakers expose a local UPnP/SOAP server on **TCP 1400**, discoverable via
 ### System tray
 - Custom icon; version in tooltip/menu  
 - Menu: Open, **Phone…**, refresh, fresh start, shuffle, transport, volume, level-all, rooms, favorites, offline line, diagnostics, exit  
-- Double-click = shuffle library → all speakers  
+- Double-click = open the main window (never shuffles)  
 - Optional Start with Windows (`--autorun` silent)  
 - **Stop wake / volume ramp** when wake is active  
 
@@ -286,6 +286,8 @@ Sonos speakers expose a local UPnP/SOAP server on **TCP 1400**, discoverable via
 | Previous / Next | Ctrl+Alt+F10 / F11 |
 | Volume up / down / mute | Ctrl+Alt+↑ / ↓ / M |
 | Level all / Fresh start / favorite slots | Unassigned |
+
+A key combo can be assigned to only one action (including favorite slots and per-layout hotkeys). Capturing a combo that another action already uses is rejected and the box keeps its previous value; Save is blocked while any two actions share a combo.
 
 ### Music Library shuffle (daily primary)
 1. Group all visible players under active coordinator  
@@ -417,7 +419,7 @@ Access model (target):
 | **Control tab** | Mode picker: **Daily** + named groups (and keep existing tag/genre/Sonos play where useful). Start shuffle / current mode clear. |
 | **Quick Play overlay** | Groups available as a **list / pull-down (or listed rows)** — pick mode and go. **No dedicated hotkeys per group** (excessive). Digits can remain for pinned sources if needed; groups need not burn 2–9. |
 | **Settings / Library** | Discover/edit groups; mark exclude-from-Daily; refresh folder list after rescan. |
-| **Hotkey shuffle / tray double-click default** | **Daily** mode (not unscoped All), once groups ship. |
+| **Hotkey shuffle default** | **Daily** mode (not unscoped All), once groups ship. |
 
 #### Explicitly out of v1
 - Per-group global hotkeys  

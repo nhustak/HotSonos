@@ -129,7 +129,7 @@ public sealed class TrayController : IDisposable
             ContextMenuStrip = _menu,
             Visible = true,
         };
-        // Double-click primary action is user-configurable (Options → tray double-click).
+        // Double-click opens the main window.
         _notifyIcon.DoubleClick += (_, _) =>
         {
             try { _callbacks.DoubleClick(); }
