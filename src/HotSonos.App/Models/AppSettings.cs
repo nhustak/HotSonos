@@ -337,10 +337,10 @@ public sealed class AppSettings
 
     /// <summary>
     /// Tray balloon (and coordinator flyout notice) when a speaker stops responding or a
-    /// coordinator comes back. Default on. Off only silences those notices; outage logging
+    /// coordinator comes back. Default off. Off only silences those notices; outage logging
     /// and the activity log are unchanged.
     /// </summary>
-    public bool ShowSpeakerOfflineNotifications { get; set; } = true;
+    public bool ShowSpeakerOfflineNotifications { get; set; }
 
     // ---- MCP (loopback agent access while the app is running) -------------
 
