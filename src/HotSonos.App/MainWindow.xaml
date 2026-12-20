@@ -1332,13 +1332,6 @@
                         <TextBlock Text="Drag the flyout to reposition; pin to keep it on-screen."
                                    Foreground="#FF60707F" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
 
-                        <TextBlock Text="System tray" Style="{StaticResource SectionHeader}" />
-                        <TextBlock Text="Double-click the tray icon to:" VerticalAlignment="Center" Margin="0,0,0,6" />
-                        <ComboBox x:Name="TrayDoubleClickCombo" Height="28" Width="320" HorizontalAlignment="Left"
-                                  VerticalContentAlignment="Center" />
-                        <TextBlock Text="Right-click still opens the full tray menu."
-                                   Foreground="#FF60707F" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" />
-
                         <TextBlock Text="Startup &amp; nightly" Style="{StaticResource SectionHeader}" />
                         <CheckBox x:Name="StartWithWindowsCheckBox" Content="Start HotSonos with Windows" Margin="0,2"
                                   Checked="StartWithWindows_Changed" Unchecked="StartWithWindows_Changed" />

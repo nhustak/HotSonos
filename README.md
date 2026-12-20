@@ -63,12 +63,12 @@ Groups speakers and builds a short random mix from your own music library (local
 
 | From | What plays |
 |------|------------|
-| **All · Music Library** | History-aware shuffle of **Daily mix folders** (same as the shuffle hotkey / tray double-click default) |
+| **All · Music Library** | History-aware shuffle of **Daily mix folders** (same as the shuffle hotkey) |
 | **Folder · …** | Shuffle inside one library folder (top-up stays in that folder) |
 | **Tag · …** | Shuffled HotSonos tag set (optional top-up into full library when enabled) |
 | **Genre · …** | Shuffled tracks matching the standard Genre field (same top-up rules; hidden if genres are off) |
 
-Also: **double-click tray icon** (configurable), **hotkey** (always **All**), Quick Play slot **1**, MCP `shuffle_library` / `play_tag` / `play_genre`. Optional **artist spacing** and queue/history parameters live under **Shuffle**.
+Also: **hotkey** (always **All**), Quick Play slot **1**, MCP `shuffle_library` / `play_tag` / `play_genre`. Optional **artist spacing** and queue/history parameters live under **Shuffle**.
 
 **Hide genres for another user:** **Shuffle → Show genres in shuffle / play lists** — off removes genres from Control **From**, Control play list, Quick Play, and favorite-slot dropdowns (tags + All + Sonos stay).
 
@@ -183,7 +183,7 @@ Topology events: offline tray indicator, reconnect toasts, auto-rejoin active gr
 Scheduled start on a room, volume ramp, favorite or shuffle source, optional whole-house expand + shuffle. Skips if already playing. MCP `wake_now` / `wake_cancel`.
 
 ### 🖱️ Tray double-click
-Configurable under **Options**: start shuffle (default), open Control, or open Library. Right-click still opens the full tray menu.
+Opens the main window. Right-click opens the full tray menu.
 
 ### 🤖 Loopback MCP
 While the app runs with MCP enabled: `http://127.0.0.1:42341/mcp` — discovery, control, library, tags, play, logs. Live command log on **Debug**. Register via `C:\Project\_mcp` if you use the multi-agent MCP hub. MCP is not forced on at startup; the Options checkbox is respected.
@@ -209,7 +209,7 @@ While the app runs with MCP enabled: `http://127.0.0.1:42341/mcp` — discovery,
 
 | Action | Default shortcut |
 |---|---|
-| Shuffle Music Library → all speakers | `Ctrl + Alt + F8` (also **tray double-click** by default) |
+| Shuffle Music Library → all speakers | `Ctrl + Alt + F8` |
 | Play / Pause | `Ctrl + Alt + F9` |
 | Previous track | `Ctrl + Alt + F10` |
 | Next track | `Ctrl + Alt + F11` |
