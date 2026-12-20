@@ -153,6 +153,7 @@ public partial class MainWindow : Window
         RestoreWindowGeometry();
         Loaded += OnLoaded;
         IsVisibleChanged += OnIsVisibleChanged;
+        StateChanged += OnWindowStateChanged;
         Closed += OnClosed;
         _sonos.NowPlayingChanged += OnControlNowPlayingChanged;
         _sonos.Heard.Changed += OnHeardOutsideLibraryChanged;
@@ -736,6 +737,8 @@ public partial class MainWindow : Window
     private bool _volumesUiHooked;
     private int _volumesReloadInFlight;
     private int _volumesReloadDirty;
+    /// <summary>A volume event arrived while the window was hidden or minimized; reload once it shows.</summary>
+    private bool _volumesStaleWhileHidden;
 
     private void HookVolumesUi()
     {
@@ -757,6 +760,13 @@ public partial class MainWindow : Window
                 while (Interlocked.Exchange(ref _volumesReloadDirty, 0) == 1)
                 {
                     if (!_loaded) break;
+                    // Hidden to the tray or minimized: nobody sees the rows. Skip the per-speaker
+                    // GetVolume/GetMute reads and reload once when the window is shown again.
+                    if (!IsVisible || WindowState == WindowState.Minimized)
+                    {
+                        _volumesStaleWhileHidden = true;
+                        break;
+                    }
                     await LoadSpeakerVolumesAsync().ConfigureAwait(true);
                 }
             }
@@ -3418,7 +3428,24 @@ public partial class MainWindow : Window
             _ = RefreshControlNowPlayingAsync();
             RefreshDevicesInBackground();
             PingTopologyIfShowing();
+            ReloadVolumesIfStaleWhileHidden();
         }
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (_loaded && IsVisible && WindowState != WindowState.Minimized)
+            ReloadVolumesIfStaleWhileHidden();
+    }
+
+    private void ReloadVolumesIfStaleWhileHidden()
+    {
+        if (!_volumesStaleWhileHidden || WindowState == WindowState.Minimized)
+            return;
+        _volumesStaleWhileHidden = false;
+        // Showing the window already runs RefreshDevicesInBackground, which reloads volumes.
+        if (!_refreshInProgress)
+            _ = LoadSpeakerVolumesAsync();
     }
 
     private void LoadWakeUiFromSettings()

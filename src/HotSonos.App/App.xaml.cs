@@ -56,6 +56,7 @@ public partial class App : System.Windows.Application
     private int _pendingVolumeDelta;
     private int _volumeDrainRunning; // 0/1
     private int _groupingPullInFlight;
+    private DateTime _lastGroupingPullUtc = DateTime.MinValue;
     private bool _isExiting;
     /// <summary>False until first discovery finishes — GENA/flyout must not run UI work before tray + room exist.</summary>
     private bool _startupReady;
@@ -338,7 +339,12 @@ public partial class App : System.Windows.Application
                     $"heartbeat up={_uptime.Elapsed:hh\\:mm\\:ss} groups={_sonos?.Groups.Count ?? 0}");
                 AppLog.Before(
                     $"idle/heartbeat up={_uptime.Elapsed:hh\\:mm\\:ss} mcp={_mcpHost?.IsRunning == true}");
-                _ = RefreshGroupingOnHeartbeatAsync();
+                if (BackgroundPollCadence.ShouldRefreshGrouping(
+                        DateTime.UtcNow, _lastGroupingPullUtc, _sonos?.IsGenaTopologyHealthy == true))
+                {
+                    _lastGroupingPullUtc = DateTime.UtcNow;
+                    _ = RefreshGroupingOnHeartbeatAsync();
+                }
             }
             catch (Exception ex)
             {
