@@ -8,14 +8,14 @@ namespace HotSonos.App.Wpf.Tests;
 public class SpeakerOfflineNotificationSettingsTests
 {
     [Fact]
-    public void Default_ShowsSpeakerOfflineNotifications()
+    public void Default_HidesSpeakerOfflineNotifications()
     {
-        Assert.True(new AppSettings().ShowSpeakerOfflineNotifications);
-        Assert.True(AppSettings.CreateDefault().ShowSpeakerOfflineNotifications);
+        Assert.False(new AppSettings().ShowSpeakerOfflineNotifications);
+        Assert.False(AppSettings.CreateDefault().ShowSpeakerOfflineNotifications);
     }
 
     [Fact]
-    public void Load_OlderSettingsWithoutTheKey_KeepsNotificationsOn()
+    public void Load_OlderSettingsWithoutTheKey_KeepsNotificationsOff()
     {
         var dir = NewDir();
         try
@@ -23,7 +23,7 @@ public class SpeakerOfflineNotificationSettingsTests
             var path = Path.Combine(dir, "settings.json");
             File.WriteAllText(path, """{ "ActiveRoom": "Office" }""");
             var loaded = new ConfigStore(path).Load();
-            Assert.True(loaded.ShowSpeakerOfflineNotifications);
+            Assert.False(loaded.ShowSpeakerOfflineNotifications);
         }
         finally
         {
@@ -32,7 +32,7 @@ public class SpeakerOfflineNotificationSettingsTests
     }
 
     [Fact]
-    public void Save_PersistsNotificationsOff()
+    public void Save_PersistsNotificationsOn()
     {
         var dir = NewDir();
         try
@@ -40,12 +40,12 @@ public class SpeakerOfflineNotificationSettingsTests
             var path = Path.Combine(dir, "settings.json");
             var store = new ConfigStore(path);
             var settings = AppSettings.CreateDefault();
-            settings.ShowSpeakerOfflineNotifications = false;
+            settings.ShowSpeakerOfflineNotifications = true;
             store.Save(settings);
 
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            Assert.False(doc.RootElement.GetProperty("ShowSpeakerOfflineNotifications").GetBoolean());
-            Assert.False(store.Load().ShowSpeakerOfflineNotifications);
+            Assert.True(doc.RootElement.GetProperty("ShowSpeakerOfflineNotifications").GetBoolean());
+            Assert.True(store.Load().ShowSpeakerOfflineNotifications);
         }
         finally
         {
