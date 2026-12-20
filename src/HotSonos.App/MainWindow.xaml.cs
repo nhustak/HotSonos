@@ -3532,11 +3532,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task LoadSpeakerVolumesAsync()
+    private SpeakerListReloadQueue? _speakerListReloads;
+
+    /// <summary>Reloads the speaker rows; serialized so overlapping callers never duplicate rows.</summary>
+    private Task LoadSpeakerVolumesAsync() =>
+        (_speakerListReloads ??= new SpeakerListReloadQueue(ReloadSpeakerVolumesCoreAsync)).RequestAsync();
+
+    /// <summary>Refresh volumes: always runs a pass that starts after this call.</summary>
+    private Task RefreshSpeakerVolumesForcedAsync() =>
+        (_speakerListReloads ??= new SpeakerListReloadQueue(ReloadSpeakerVolumesCoreAsync)).RequestAsync(force: true);
+
+    private async Task ReloadSpeakerVolumesCoreAsync()
     {
-        SpeakersPanel.Children.Clear();
-        // Rows are rebuilt, so the old name-cell references are stale.
-        _speakerNameHosts.Clear();
 
         // Topology supplies product / ETH-Wi‑Fi / bond / coordinator icons for the name column.
         try
@@ -3557,21 +3564,28 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppLog.Warn("Speaker volume list load failed", ex);
-            return; // Non-fatal: the user can Refresh once a speaker is reachable.
+            return; // Non-fatal: keep the current rows; the user can Refresh once a speaker is reachable.
         }
 
-        foreach (var speaker in volumes)
-            SpeakersPanel.Children.Add(BuildSpeakerRow(speaker));
+        // Rows are rebuilt, so the old name-cell references are stale.
+        _speakerNameHosts.Clear();
+        // Build off-panel, then swap in one synchronous step: no await between clear and add.
+        var rows = volumes.Select(BuildSpeakerRow).ToList();
+        SpeakerRowsRenderer.Replace(SpeakersPanel, rows);
     }
+
+    private readonly RefreshVolumesClickGuard _refreshVolumesClicks =
+        new(TimeSpan.FromMilliseconds(750));
 
     private async void RefreshVolumesButton_Click(object sender, RoutedEventArgs e)
     {
-        if (RefreshVolumesButton is not null)
-            RefreshVolumesButton.IsEnabled = false;
+        if (!_refreshVolumesClicks.TryEnter())
+            return;
+        SetRefreshVolumesBusy(true);
         try
         {
             SetStatus("Reading speaker volumes…", warn: false);
-            await LoadSpeakerVolumesAsync().ConfigureAwait(true);
+            await RefreshSpeakerVolumesForcedAsync().ConfigureAwait(true);
             SetStatus($"Volumes refreshed ({SpeakersPanel.Children.Count} speaker(s)).", warn: false);
         }
         catch (Exception ex)
@@ -3581,9 +3595,32 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (RefreshVolumesButton is not null)
-                RefreshVolumesButton.IsEnabled = true;
+            SetRefreshVolumesBusy(false);
+            _refreshVolumesClicks.Exit();
         }
+    }
+
+    /// <summary>Disables Refresh volumes and shows "Refreshing…" while a manual refresh runs.</summary>
+    private void SetRefreshVolumesBusy(bool busy)
+    {
+        if (RefreshVolumesButton is null)
+            return;
+        RefreshVolumesButton.IsEnabled = !busy;
+        var sp = new StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var img = AppIcons.CreateImage(AppIcons.Refresh, 14);
+        img.Margin = new Thickness(0, 0, 4, 0);
+        sp.Children.Add(img);
+        sp.Children.Add(new TextBlock
+        {
+            Text = busy ? "Refreshing…" : "Refresh volumes",
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        RefreshVolumesButton.Content = sp;
+        RefreshVolumesButton.Cursor = busy ? System.Windows.Input.Cursors.Wait : null;
     }
 
     /// <summary>
