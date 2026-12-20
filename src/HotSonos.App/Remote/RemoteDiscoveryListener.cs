@@ -9,6 +9,7 @@ namespace HotSonos.App.Remote;
 /// <summary>
 /// Answers phone probes on the same LAN address as the HTTP listener.
 /// A reply is the address and the HTTP port. The PIN stays on the Phone window.
+/// Nothing is sent until a phone probes, so the LAN sees no idle discovery traffic.
 /// </summary>
 sealed class RemoteDiscoveryListener : IAsyncDisposable
 {
@@ -16,8 +17,13 @@ sealed class RemoteDiscoveryListener : IAsyncDisposable
     readonly Task _loop;
 
     public RemoteDiscoveryListener(string ip, int httpPort)
+        : this(ip, httpPort, RemoteDiscovery.Port)
     {
-        _loop = Task.Run(() => LoopAsync(ip, httpPort, _cts.Token));
+    }
+
+    internal RemoteDiscoveryListener(string ip, int httpPort, int udpPort)
+    {
+        _loop = Task.Run(() => LoopAsync(ip, httpPort, udpPort, _cts.Token));
     }
 
     public async ValueTask DisposeAsync()
@@ -29,42 +35,28 @@ sealed class RemoteDiscoveryListener : IAsyncDisposable
         _cts.Dispose();
     }
 
-    static async Task LoopAsync(string ip, int httpPort, CancellationToken ct)
+    static async Task LoopAsync(string ip, int httpPort, int udpPort, CancellationToken ct)
     {
         using var udp = new UdpClient(AddressFamily.InterNetwork);
         try
         {
             udp.EnableBroadcast = true;
             udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            udp.Client.Bind(new IPEndPoint(IPAddress.Parse(ip), RemoteDiscovery.Port));
+            udp.Client.Bind(new IPEndPoint(IPAddress.Parse(ip), udpPort));
         }
         catch (Exception ex)
         {
-            AppLog.Warn($"Phone discovery could not bind {ip}:{RemoteDiscovery.Port}", ex);
+            AppLog.Warn($"Phone discovery could not bind {ip}:{udpPort}", ex);
             return;
         }
 
-        AppLog.Info($"Phone discovery listening on {ip}:{RemoteDiscovery.Port}");
+        AppLog.Info($"Phone discovery listening on {ip}:{udpPort} (replies to probes only)");
         var reply = Encoding.ASCII.GetBytes(RemoteDiscovery.BuildReply(ip, httpPort));
-        var directed = RemoteDiscovery.DirectedBroadcast(ip);
-        var nextAnnounce = DateTime.UtcNow;
 
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                if (DateTime.UtcNow >= nextAnnounce && directed is not null)
-                {
-                    await udp.SendAsync(reply, new IPEndPoint(directed, RemoteDiscovery.Port), ct).ConfigureAwait(false);
-                    nextAnnounce = DateTime.UtcNow.AddSeconds(2);
-                }
-
-                if (udp.Available == 0)
-                {
-                    await Task.Delay(100, ct).ConfigureAwait(false);
-                    continue;
-                }
-
                 var result = await udp.ReceiveAsync(ct).ConfigureAwait(false);
                 var text = Encoding.ASCII.GetString(result.Buffer);
                 if (!RemoteDiscovery.IsProbe(text))
@@ -74,6 +66,11 @@ sealed class RemoteDiscoveryListener : IAsyncDisposable
             catch (OperationCanceledException)
             {
                 return;
+            }
+            catch (SocketException) when (!ct.IsCancellationRequested)
+            {
+                // Windows reports ICMP port-unreachable from an earlier reply as a
+                // connection reset on the next receive. Keep listening.
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {

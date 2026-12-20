@@ -42,6 +42,8 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
     private bool _disposed;
     private string? _trustedCoordinatorIp;
     private string[] _trustedSids = [];
+    private int _avTransportHealthy;
+    private int _topologyHealthy;
 
     /// <summary>Raised (background thread) when the coordinator pushes a track/state change.</summary>
     public event Action<NowPlaying>? NowPlayingChanged;
@@ -55,6 +57,26 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
 
     /// <summary>Raised (background thread) with the decoded ZoneGroupState XML on a topology change.</summary>
     public event Action<string>? TopologyChanged;
+
+    /// <summary>True while the AVTransport subscription is live and its last renew succeeded.</summary>
+    public bool IsAvTransportHealthy => Volatile.Read(ref _avTransportHealthy) == 1;
+
+    /// <summary>True while the ZoneGroupTopology subscription is live and its last renew succeeded.</summary>
+    public bool IsTopologyHealthy => Volatile.Read(ref _topologyHealthy) == 1;
+
+    private void SetHealth(string path, bool healthy)
+    {
+        if (path == AvTransportEventPath)
+            Volatile.Write(ref _avTransportHealthy, healthy ? 1 : 0);
+        else if (path == TopologyEventPath)
+            Volatile.Write(ref _topologyHealthy, healthy ? 1 : 0);
+    }
+
+    private void ClearHealth()
+    {
+        Volatile.Write(ref _avTransportHealthy, 0);
+        Volatile.Write(ref _topologyHealthy, 0);
+    }
 
     /// <summary>Drop current subscriptions and stop the renew loop. Poll-only until SubscribeAsync.</summary>
     public async Task UnsubscribeAsync(CancellationToken ct = default)
@@ -117,6 +139,7 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
             if (sid is not null)
             {
                 _sidByPath[path] = sid;
+                SetHealth(path, true);
                 PublishTrust();
             }
         }
@@ -425,15 +448,18 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
             using var req = new HttpRequestMessage(new HttpMethod("SUBSCRIBE"), $"http://{_coordinatorIp}:1400{path}");
             req.Headers.TryAddWithoutValidation("SID", sid);
             req.Headers.TryAddWithoutValidation("TIMEOUT", $"Second-{SubscriptionSeconds}");
+            var ok = false;
             try
             {
                 using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
-                allOk &= resp.IsSuccessStatusCode;
+                ok = resp.IsSuccessStatusCode;
             }
             catch
             {
-                allOk = false;
+                ok = false;
             }
+            allOk &= ok;
+            SetHealth(path, ok);
         }
         return allOk;
     }
@@ -447,6 +473,7 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
         if (_coordinatorIp is null)
         {
             _sidByPath.Clear();
+            ClearHealth();
             PublishTrust();
             return;
         }
@@ -467,6 +494,7 @@ public sealed partial class SonosEventSubscriber : IAsyncDisposable
 
         _sidByPath.Clear();
         _coordinatorIp = null;
+        ClearHealth();
         PublishTrust();
     }
 

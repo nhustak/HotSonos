@@ -347,12 +347,34 @@ public sealed class SonosManager
         if (_nowPlayingPollTimer is not null)
             return;
 
-        AppLog.Info("Now-playing SOAP poll every 5s (backup / coalesce with GENA)");
+        AppLog.Info(
+            "Now-playing SOAP poll: every 5s without GENA; with GENA healthy every 15s while playing, 30s while idle");
+        // One-shot timer, re-armed after each poll so the interval can follow GENA health and playback state.
         _nowPlayingPollTimer = new System.Threading.Timer(
             _ => _ = PollNowPlayingOnceAsync(),
             null,
             TimeSpan.FromSeconds(2),
-            TimeSpan.FromSeconds(5));
+            Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>GENA is on and the coordinator's AVTransport subscription is live.</summary>
+    public bool IsGenaNowPlayingHealthy => UseGenaSubscriptions && _events.IsAvTransportHealthy;
+
+    /// <summary>GENA is on and the coordinator's ZoneGroupTopology subscription is live.</summary>
+    public bool IsGenaTopologyHealthy => UseGenaSubscriptions && _events.IsTopologyHealthy;
+
+    internal TimeSpan CurrentNowPlayingPollInterval =>
+        BackgroundPollCadence.NowPlayingPollInterval(IsGenaNowPlayingHealthy, LastNowPlaying?.State);
+
+    private void ScheduleNextNowPlayingPoll()
+    {
+        try
+        {
+            _nowPlayingPollTimer?.Change(CurrentNowPlayingPollInterval, Timeout.InfiniteTimeSpan);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     private async Task PollNowPlayingOnceAsync()
@@ -387,6 +409,7 @@ public sealed class SonosManager
         finally
         {
             Interlocked.Exchange(ref _nowPlayingPollInFlight, 0);
+            ScheduleNextNowPlayingPoll();
         }
     }
 
