@@ -60,6 +60,9 @@ public partial class MainWindow : Window
     /// <summary>Last reachability probe result, keyed by speaker IP. Empty = not probed yet.</summary>
     private readonly Dictionary<string, bool> _topologyReachable = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The single reachability ping in flight, so open/switch/button never double-fire.</summary>
+    private Task? _topologyPingTask;
+
     /// <summary>Clickable name cells in the Speakers list, keyed by IP (for selection highlight).</summary>
     private readonly Dictionary<string, Border> _speakerNameHosts = new(StringComparer.OrdinalIgnoreCase);
 
@@ -98,6 +101,9 @@ public partial class MainWindow : Window
     private IReadOnlyList<string> _sonosPlayableTitles = [];
 
     public event EventHandler? HideToTrayRequested;
+
+    /// <summary>Raised after settings were saved from this window (Save or Hide).</summary>
+    public event EventHandler? SettingsSaved;
 
     public MainWindow(
         SonosManager sonos,
@@ -954,11 +960,11 @@ public partial class MainWindow : Window
     private string ReachabilitySummary(HotSonos.Core.Models.SonosTopologySnapshot t)
     {
         if (_topologyReachable.Count == 0)
-            return "reachability: not checked yet — click Refresh now";
+            return "reachability: not checked yet";
 
         var probed = t.Members.Where(m => IsReachable(m.IpAddress) is not null).ToList();
         if (probed.Count == 0)
-            return "reachability: not checked yet — click Refresh now";
+            return "reachability: not checked yet";
 
         var dead = probed.Where(m => IsReachable(m.IpAddress) == false).ToList();
         if (dead.Count == 0)
@@ -973,6 +979,63 @@ public partial class MainWindow : Window
             ? $"⛔ UNREACHABLE — {names}. The coordinator is not responding, so play/pause/next will fail for the whole group."
             : $"⚠ UNREACHABLE — {names}";
         return $"{head}  ({probed.Count - dead.Count}/{probed.Count} responded)";
+    }
+
+    /// <summary>
+    /// One reachability ping for the Topology tab: pulls topology first only if
+    /// none is known yet, pings every speaker once, and redraws the summary.
+    /// Concurrent callers share the ping already running. No polling loop.
+    /// </summary>
+    private Task PingTopologyOnceAsync()
+    {
+        if (_topologyPingTask is { IsCompleted: false })
+            return _topologyPingTask;
+        _topologyPingTask = PingTopologyOnceCoreAsync();
+        return _topologyPingTask;
+    }
+
+    private async Task PingTopologyOnceCoreAsync()
+    {
+        try
+        {
+            if (_sonos.LastTopology is null || _sonos.LastTopology.Members.Count == 0)
+                await _sonos.ObserveTopologyAsync("ui").ConfigureAwait(true);
+
+            await ProbeTopologyReachabilityAsync().ConfigureAwait(true);
+            if (MainTabs.SelectedItem == TopologyTab)
+                RefreshTopologyUi(scrollToEnd: false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Topology reachability ping failed", ex);
+        }
+    }
+
+    /// <summary>Ping once when the Topology screen comes into view.</summary>
+    private void PingTopologyIfShowing()
+    {
+        if (_loaded && IsVisible && MainTabs.SelectedItem == TopologyTab)
+            _ = PingTopologyOnceAsync();
+    }
+
+    private async void TopologyPing_Click(object sender, RoutedEventArgs e)
+    {
+        await RunBusyAsync(sender, "⏳ Pinging…", async () =>
+        {
+            await PingTopologyOnceAsync();
+            var t = _sonos.LastTopology;
+            if (t is null || _topologyReachable.Count == 0)
+            {
+                SetStatus("No speakers to ping yet.", warn: false);
+                return;
+            }
+            var dead = UnreachableCoordinators(t);
+            SetStatus(
+                dead.Count > 0
+                    ? $"⛔ Coordinator not responding: {string.Join(", ", dead)} — play/pause/next will fail until it is power-cycled."
+                    : $"Ping: {ReachabilitySummary(t)}",
+                warn: dead.Count > 0);
+        }, TopologyTab);
     }
 
     /// <summary>
@@ -1968,7 +2031,10 @@ public partial class MainWindow : Window
                 RefreshLogsUi(scrollToEnd: true);
         }
         else if (MainTabs.SelectedItem == TopologyTab)
+        {
             RefreshTopologyUi(scrollToEnd: false);
+            PingTopologyIfShowing();
+        }
         else if (MainTabs.SelectedItem == LibraryTab)
         {
             RefreshLibraryStatusUi();
@@ -3351,6 +3417,7 @@ public partial class MainWindow : Window
                 ApplyControlNowPlaying(cached);
             _ = RefreshControlNowPlayingAsync();
             RefreshDevicesInBackground();
+            PingTopologyIfShowing();
         }
     }
 
@@ -5204,6 +5271,7 @@ public partial class MainWindow : Window
         _sonos.ApplyGenaEnabled(_settings.GenaEnabled);
         RefreshRemoteEndpointText();
         _onRemoteSettingsChanged?.Invoke();
+        SettingsSaved?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
