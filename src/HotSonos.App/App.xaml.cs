@@ -30,7 +30,7 @@ public partial class App : System.Windows.Application
     private AppSettings _settings = null!;
     private SonosManager _sonos = null!;
     private SpeakerOutageLog _speakerOutages = null!;
-    private SpeakerReachabilityWatcher? _speakerWatcher;
+    private SpeakerReachabilityGate? _speakerWatcherGate;
     private GlobalHotkeyManager _hotkeys = null!;
     private TrayController _tray = null!;
     private NowPlayingFlyout? _flyout;
@@ -266,8 +266,11 @@ public partial class App : System.Windows.Application
         // speaker can be proven after the fact instead of chased live.
         _speakerOutages = new SpeakerOutageLog();
         _speakerOutages.Recorded += OnSpeakerOutageRecorded;
-        _speakerWatcher = new SpeakerReachabilityWatcher(_sonos, _speakerOutages);
-        _speakerWatcher.Start();
+        // Background pings run only while "Notify when a speaker stops responding" is on.
+        _speakerWatcherGate = new SpeakerReachabilityGate(() => new SpeakerReachabilityWatcher(_sonos, _speakerOutages));
+        _speakerWatcherGate.Apply(_settings.ShowSpeakerOfflineNotifications);
+        if (!_settings.ShowSpeakerOfflineNotifications)
+            AppLog.Info("Speaker reachability watcher off (speaker notifications off): no background speaker pings");
 
         _hotkeys = new GlobalHotkeyManager();
         _hotkeys.HotkeyPressed += OnHotkeyPressed;
@@ -373,6 +376,7 @@ public partial class App : System.Windows.Application
                         _wake?.Schedule();
                         _sonos.ApplyGenaEnabled(_settings.GenaEnabled);
                         _mainWindow?.RefreshFromSharedSettings();
+                        _speakerWatcherGate?.Apply(_settings.ShowSpeakerOfflineNotifications);
                     }
                     catch (Exception ex)
                     {
@@ -1876,6 +1880,7 @@ public partial class App : System.Windows.Application
                 onRemoteSettingsChanged: () => _ = EnsureRemoteBoundAsync(),
                 showQuickTag: () => _ = ShowQuickTagOverlayAsync(),
                 applyLayout: id => ApplySpeakerLayoutByIdAsync(id));
+            _mainWindow.SettingsSaved += (_, _) => _speakerWatcherGate?.Apply(_settings.ShowSpeakerOfflineNotifications);
             _mainWindow.HideToTrayRequested += (_, _) => _mainWindow?.Hide();
             _mainWindow.Closing += OnMainWindowClosing;
         }

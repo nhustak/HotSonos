@@ -33,4 +33,8 @@
     <Resource Include="Assets\Icons\*.svg" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HotSonos.App.Wpf.Tests" />
+  </ItemGroup>
+
 </Project>
