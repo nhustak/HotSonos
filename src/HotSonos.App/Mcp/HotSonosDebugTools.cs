@@ -378,6 +378,7 @@ public sealed class HotSonosDebugTools
                 s.WakeExpandToHouse,
                 s.GenaEnabled,
                 genaActive = SonosManager.UseGenaSubscriptions,
+                s.ShowSpeakerOfflineNotifications,
                 s.McpEnabled,
                 s.McpPort,
                 s.ShuffleQueueTracks,

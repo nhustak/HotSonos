@@ -1462,6 +1462,9 @@ public partial class App : System.Windows.Application
             AppLog.Warn("Activity reachability log failed", ex);
         }
 
+        if (!_settings.ShowSpeakerOfflineNotifications)
+            return;
+
         Dispatcher.InvokeAsync(() =>
         {
             try

@@ -305,6 +305,7 @@ public partial class MainWindow : Window
         NightlyResetTimeBox.Text = MinutesToHhmm(_settings.NightlyResetMinutes);
         NightlyResetReshuffleCheckBox.IsChecked = _settings.NightlyResetReshuffle;
         GenaEnabledCheckBox.IsChecked = _settings.GenaEnabled;
+        SpeakerOfflineNotificationsCheckBox.IsChecked = _settings.ShowSpeakerOfflineNotifications;
         McpEnabledCheckBox.IsChecked = _settings.McpEnabled;
         McpPortBox.Text = _settings.McpPort.ToString();
         RemoteEnabledCheckBox.IsChecked = _settings.RemoteEnabled;
@@ -5253,6 +5254,7 @@ public partial class MainWindow : Window
             NightlyResetTimeBox.Text = MinutesToHhmm(_settings.NightlyResetMinutes);
             NightlyResetReshuffleCheckBox.IsChecked = _settings.NightlyResetReshuffle;
             GenaEnabledCheckBox.IsChecked = _settings.GenaEnabled;
+            SpeakerOfflineNotificationsCheckBox.IsChecked = _settings.ShowSpeakerOfflineNotifications;
             ShuffleQueueTracksBox.Text = _settings.ShuffleQueueTracks.ToString();
             ShuffleTopUpTracksBox.Text = _settings.ShuffleTopUpTracks.ToString();
             ShuffleHistoryDaysBox.Text = _settings.ShuffleHistoryDays.ToString();
@@ -5443,6 +5445,7 @@ public partial class MainWindow : Window
         }
 
         _settings.GenaEnabled = GenaEnabledCheckBox.IsChecked == true;
+        _settings.ShowSpeakerOfflineNotifications = SpeakerOfflineNotificationsCheckBox.IsChecked == true;
         _settings.McpEnabled = McpEnabledCheckBox.IsChecked == true;
         if (int.TryParse(McpPortBox.Text, out var mcpPort) && mcpPort is >= 1024 and <= 65535)
             _settings.McpPort = mcpPort;
