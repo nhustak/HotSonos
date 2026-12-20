@@ -1352,6 +1352,7 @@
                         <CheckBox x:Name="GenaEnabledCheckBox" Content="Use speaker push events (GENA)" Margin="0,2" />
                         <TextBlock Text="On (default) = speakers notify this PC when tracks, volume, or groups change. Off = poll every 5 seconds."
                                    Foreground="#FF60707F" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <CheckBox x:Name="SpeakerOfflineNotificationsCheckBox" Content="Notify when a speaker stops responding" Margin="0,8,0,0" />
 
                         <TextBlock Text="Agent MCP (loopback)" Style="{StaticResource SectionHeader}" />
                         <CheckBox x:Name="McpEnabledCheckBox" Content="Enable MCP server while HotSonos is running" Margin="0,2" />

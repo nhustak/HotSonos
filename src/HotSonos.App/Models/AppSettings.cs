@@ -335,6 +335,13 @@ public sealed class AppSettings
     /// </summary>
     public bool GenaEnabled { get; set; } = true;
 
+    /// <summary>
+    /// Tray balloon (and coordinator flyout notice) when a speaker stops responding or a
+    /// coordinator comes back. Default on. Off only silences those notices; outage logging
+    /// and the activity log are unchanged.
+    /// </summary>
+    public bool ShowSpeakerOfflineNotifications { get; set; } = true;
+
     // ---- MCP (loopback agent access while the app is running) -------------
 
     /// <summary>Host an HTTP MCP server on 127.0.0.1 for AI debug/control tools.</summary>
