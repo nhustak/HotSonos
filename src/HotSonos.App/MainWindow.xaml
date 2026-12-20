@@ -92,6 +92,8 @@
 
             <!-- ========== Control ========== -->
             <TabItem x:Name="ControlTab" Header="Control">
+                <!-- Whole tab scrolls when the window is shorter than the content, so the speaker volume sliders stay reachable. -->
+                <ScrollViewer x:Name="ControlTabScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <!--
                   Row0 Auto: shuffle / level / now playing
                   Row1 Auto: speakers size to content (no empty stretch, no scrollbar unless constrained)
@@ -554,6 +556,7 @@
                         </DockPanel>
                     </Border>
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ========== Play (library folders, tags, genres) ========== -->
