@@ -763,43 +763,43 @@
                                      PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
                             <Button Grid.Row="1" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="VolumeDown"
                                     Click="ClearHotkey_Click" />
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Mute toggle" VerticalAlignment="Center" Margin="0,4" />
-                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="MuteHotkeyBox" Style="{StaticResource HotkeyBox}"
-                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
-                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
-                            <Button Grid.Row="2" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="Mute"
-                                    Click="ClearHotkey_Click" />
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Level all" VerticalAlignment="Center" Margin="0,4" />
-                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="LevelVolumesHotkeyBox" Style="{StaticResource HotkeyBox}"
-                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
-                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
-                            <Button Grid.Row="3" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="LevelVolumes"
-                                    Click="ClearHotkey_Click" />
-                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Quick tag overlay" VerticalAlignment="Center" Margin="0,4" />
-                            <TextBox Grid.Row="4" Grid.Column="1" x:Name="QuickTagHotkeyBox" Style="{StaticResource HotkeyBox}"
-                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
-                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
-                                     ToolTip="Opens preset picker for the playing library track (default Ctrl+Alt+T)" />
-                            <Button Grid.Row="4" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="QuickTag"
-                                    Click="ClearHotkey_Click" />
-                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Quick play overlay" VerticalAlignment="Center" Margin="0,4" />
-                            <TextBox Grid.Row="5" Grid.Column="1" x:Name="QuickPlayHotkeyBox" Style="{StaticResource HotkeyBox}"
-                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
-                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
-                                     ToolTip="Opens play picker: 1=library shuffle, 2–9=tags, genres &amp; Sonos playlists (default Ctrl+Alt+P)" />
-                            <Button Grid.Row="5" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="QuickPlay"
-                                    Click="ClearHotkey_Click" />
-                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Failure diagnostic" VerticalAlignment="Center" Margin="0,4" />
-                            <TextBox Grid.Row="6" Grid.Column="1" x:Name="FailureDiagnosticHotkeyBox" Style="{StaticResource HotkeyBox}"
-                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
-                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
-                                     ToolTip="When audio/network fails: ping gateway/NAS/speakers, TCP 1400, SMB roots, topology — saves report (default Ctrl+Alt+D)" />
-                            <Button Grid.Row="6" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="FailureDiagnostic"
-                                    Click="ClearHotkey_Click" />
-                            <StackPanel Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,8,0,0">
+                            <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,4,0,6">
                                 <TextBlock Text="Step per press (%)" VerticalAlignment="Center" Width="140" />
                                 <TextBox x:Name="VolumeStepBox" Width="50" Padding="6,4" VerticalContentAlignment="Center" />
                             </StackPanel>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Mute toggle" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="MuteHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
+                            <Button Grid.Row="3" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="Mute"
+                                    Click="ClearHotkey_Click" />
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Level all" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="4" Grid.Column="1" x:Name="LevelVolumesHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
+                            <Button Grid.Row="4" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="LevelVolumes"
+                                    Click="ClearHotkey_Click" />
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Quick tag overlay" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="5" Grid.Column="1" x:Name="QuickTagHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
+                                     ToolTip="Opens preset picker for the playing library track (default Ctrl+Alt+T)" />
+                            <Button Grid.Row="5" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="QuickTag"
+                                    Click="ClearHotkey_Click" />
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Quick play overlay" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="6" Grid.Column="1" x:Name="QuickPlayHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
+                                     ToolTip="Opens play picker: 1=library shuffle, 2–9=tags, genres &amp; Sonos playlists (default Ctrl+Alt+P)" />
+                            <Button Grid.Row="6" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="QuickPlay"
+                                    Click="ClearHotkey_Click" />
+                            <TextBlock Grid.Row="7" Grid.Column="0" Text="Failure diagnostic" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="7" Grid.Column="1" x:Name="FailureDiagnosticHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Width="Auto" HorizontalAlignment="Left" Margin="0,4"
+                                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
+                                     ToolTip="When audio/network fails: ping gateway/NAS/speakers, TCP 1400, SMB roots, topology — saves report (default Ctrl+Alt+D)" />
+                            <Button Grid.Row="7" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="FailureDiagnostic"
+                                    Click="ClearHotkey_Click" />
                         </Grid>
 
                         <TextBlock Text="Speaker layouts" Style="{StaticResource SectionHeader}" Margin="0,12,0,6" />
