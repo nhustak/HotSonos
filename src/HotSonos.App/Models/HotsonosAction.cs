@@ -26,6 +26,8 @@ public enum HotsonosAction
     Favorite6,
     /// <summary>Apply the next saved speaker layout (cycles between them).</summary>
     CycleLayouts,
+    /// <summary>Delete the playing library track from disk (with confirmation). Unassigned by default.</summary>
+    DeleteTrack,
 }
 
 public static class HotsonosActionExtensions

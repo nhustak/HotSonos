@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
@@ -88,6 +88,7 @@ public partial class MainWindow : Window
     private readonly HotkeyConfig _quickTag;
     private readonly HotkeyConfig _quickPlay;
     private readonly HotkeyConfig _failureDiagnostic;
+    private readonly HotkeyConfig _deleteTrack;
     private readonly HotkeyConfig[] _favHotkeys;
 
     private readonly Dictionary<TextBox, HotkeyConfig> _boxToConfig = [];
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
         _quickTag = Clone(_settings.QuickTag);
         _quickPlay = Clone(_settings.QuickPlay);
         _failureDiagnostic = Clone(_settings.FailureDiagnostic);
+        _deleteTrack = Clone(_settings.DeleteTrack);
         _cycleLayouts = Clone(_settings.CycleLayouts);
         _favHotkeys = _settings.FavoriteSlots.Select(s => Clone(s.Hotkey)).ToArray();
 
@@ -274,6 +276,7 @@ public partial class MainWindow : Window
         _boxToConfig[PlayPauseHotkeyBox] = _playPause;
         _boxToConfig[NextHotkeyBox] = _next;
         _boxToConfig[PreviousHotkeyBox] = _previous;
+        _boxToConfig[DeleteTrackHotkeyBox] = _deleteTrack;
         _boxToConfig[VolumeUpHotkeyBox] = _volumeUp;
         _boxToConfig[VolumeDownHotkeyBox] = _volumeDown;
         _boxToConfig[MuteHotkeyBox] = _mute;
@@ -294,6 +297,7 @@ public partial class MainWindow : Window
         _byTag["PlayPause"] = (PlayPauseHotkeyBox, _playPause);
         _byTag["Next"] = (NextHotkeyBox, _next);
         _byTag["Previous"] = (PreviousHotkeyBox, _previous);
+        _byTag["DeleteTrack"] = (DeleteTrackHotkeyBox, _deleteTrack);
         _byTag["VolumeUp"] = (VolumeUpHotkeyBox, _volumeUp);
         _byTag["VolumeDown"] = (VolumeDownHotkeyBox, _volumeDown);
         _byTag["Mute"] = (MuteHotkeyBox, _mute);
@@ -639,8 +643,36 @@ public partial class MainWindow : Window
     private void ControlTransportMute_Click(object sender, RoutedEventArgs e) =>
         _ = _runAction(HotsonosAction.Mute);
 
-    private void ControlDeleteNowPlaying_Click(object sender, RoutedEventArgs e)
+    private void ControlDeleteNowPlaying_Click(object sender, RoutedEventArgs e) =>
+        _ = DeletePlayingTrackAsync(fromHotkey: false);
+
+    /// <summary>
+    /// Delete the currently playing library track. Same flow for the Control trash button
+    /// and the Delete playing track global hotkey (which can fire while the window is hidden).
+    /// </summary>
+    public async Task DeletePlayingTrackAsync(bool fromHotkey)
     {
+        if (fromHotkey || _controlNowPlaying is null || string.IsNullOrWhiteSpace(_controlNowPlaying.TrackUri))
+        {
+            try
+            {
+                var live = await _sonos.FetchNowPlayingAsync().ConfigureAwait(true);
+                if (live is not null && !live.IsEmpty)
+                    ApplyControlNowPlaying(live);
+                else if (_sonos.LastNowPlaying is { IsEmpty: false } cached)
+                    ApplyControlNowPlaying(cached);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Delete track: live now-playing fetch failed", ex);
+                if (_sonos.LastNowPlaying is { IsEmpty: false } cached)
+                    ApplyControlNowPlaying(cached);
+            }
+        }
+
+        var owner = PrepareDeleteDialogOwner(fromHotkey);
+        try
+        {
         if (_library is null)
         {
             SetStatus("Library service not available.", warn: true);
@@ -650,16 +682,16 @@ public partial class MainWindow : Window
         var np = _controlNowPlaying;
         if (np is null || string.IsNullOrWhiteSpace(np.TrackUri))
         {
-            MessageBox.Show(this, "Nothing is playing (or no track URI yet).",
+            MessageBox.Show(owner, "Nothing is playing (or no track URI yet).",
                 "Delete track", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        var track = _library.FindBySonosUri(np.TrackUri) ?? _library.GetTrack(np.TrackUri);
+        var track = _library.ResolvePlayingLibraryTrack(np.TrackUri);
         var path = track?.Path;
         if (string.IsNullOrWhiteSpace(path))
         {
-            MessageBox.Show(this,
+            MessageBox.Show(owner,
                 "Could not match the playing track to a library file path.\n\n" +
                 "Rescan the library, or delete from the Library tab after search.",
                 "Delete track",
@@ -683,13 +715,13 @@ public partial class MainWindow : Window
             "Continue?";
 
         var confirm = MessageBox.Show(
-            this, body, "Confirm permanent delete",
+            owner, body, "Confirm permanent delete",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (confirm != MessageBoxResult.Yes)
             return;
 
         var confirm2 = MessageBox.Show(
-            this,
+            owner,
             "Last chance: delete this track from disk (Sonos + master when linked)?\n\nPress No to cancel.",
             "Final confirmation",
             MessageBoxButton.YesNo, MessageBoxImage.Stop, MessageBoxResult.No);
@@ -726,6 +758,54 @@ public partial class MainWindow : Window
                 SetStatus(ex.Message, warn: true);
             }
         }), DispatcherPriority.Background);
+            }
+        finally
+        {
+            ReleaseDeleteDialogOwner(owner);
+        }
+    }
+
+    private Window? _deleteDialogOwner;
+
+    /// <summary>
+    /// Owner for the delete confirmation dialogs. When the hotkey fires while the main window
+    /// is hidden or minimized, a small topmost owner keeps the dialogs visible and in front.
+    /// </summary>
+    private Window PrepareDeleteDialogOwner(bool fromHotkey)
+    {
+        if (IsVisible && WindowState != WindowState.Minimized)
+        {
+            if (fromHotkey)
+                Activate();
+            return this;
+        }
+
+        var owner = new Window
+        {
+            Width = 1,
+            Height = 1,
+            Left = SystemParameters.WorkArea.Left + SystemParameters.WorkArea.Width / 2,
+            Top = SystemParameters.WorkArea.Top + SystemParameters.WorkArea.Height / 2,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = true,
+            Topmost = true,
+            AllowsTransparency = true,
+            Background = System.Windows.Media.Brushes.Transparent,
+            Opacity = 0,
+        };
+        owner.Show();
+        owner.Activate();
+        _deleteDialogOwner = owner;
+        return owner;
+    }
+
+    private void ReleaseDeleteDialogOwner(Window owner)
+    {
+        if (!ReferenceEquals(owner, _deleteDialogOwner))
+            return;
+        _deleteDialogOwner = null;
+        try { owner.Close(); } catch { /* ignore */ }
     }
 
     private void HookMcpActivityUi()
@@ -5305,6 +5385,7 @@ public partial class MainWindow : Window
             new("playPause", "Play / Pause", _playPause),
             new("next", "Next track", _next),
             new("previous", "Previous track", _previous),
+            new("deleteTrack", "Delete playing track", _deleteTrack),
             new("volumeUp", "Volume up", _volumeUp),
             new("volumeDown", "Volume down", _volumeDown),
             new("mute", "Mute", _mute),
@@ -5347,6 +5428,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(box, PlayPauseHotkeyBox)) return "playPause";
         if (ReferenceEquals(box, NextHotkeyBox)) return "next";
         if (ReferenceEquals(box, PreviousHotkeyBox)) return "previous";
+        if (ReferenceEquals(box, DeleteTrackHotkeyBox)) return "deleteTrack";
         if (ReferenceEquals(box, VolumeUpHotkeyBox)) return "volumeUp";
         if (ReferenceEquals(box, VolumeDownHotkeyBox)) return "volumeDown";
         if (ReferenceEquals(box, MuteHotkeyBox)) return "mute";
@@ -5604,6 +5686,7 @@ public partial class MainWindow : Window
         _settings.PlayPause = _playPause;
         _settings.Next = _next;
         _settings.Previous = _previous;
+        _settings.DeleteTrack = _deleteTrack;
         _settings.VolumeUp = _volumeUp;
         _settings.VolumeDown = _volumeDown;
         _settings.Mute = _mute;

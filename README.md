@@ -219,6 +219,7 @@ While the app runs with MCP enabled: `http://127.0.0.1:42341/mcp` — discovery,
 | Quick tag overlay | `Ctrl + Alt + T` |
 | Quick play overlay | `Ctrl + Alt + P` |
 | Level all / Restart fresh / favorite slots 1–6 | unassigned (set your own) |
+| Delete playing track | unassigned (set your own) |
 
 Re-bind under **Hotkeys** (tray → *Open HotSonos*).
 

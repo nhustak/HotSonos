@@ -716,6 +716,7 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Play / Pause" VerticalAlignment="Center" Margin="0,4" />
                             <TextBox Grid.Row="0" Grid.Column="1" x:Name="PlayPauseHotkeyBox" Style="{StaticResource HotkeyBox}"
@@ -731,6 +732,12 @@
                             <TextBox Grid.Row="2" Grid.Column="1" x:Name="PreviousHotkeyBox" Style="{StaticResource HotkeyBox}"
                                      Margin="0,4" PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus" />
                             <Button Grid.Row="2" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="Previous"
+                                    Click="ClearHotkey_Click" />
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Delete playing track" VerticalAlignment="Center" Margin="0,4" />
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="DeleteTrackHotkeyBox" Style="{StaticResource HotkeyBox}"
+                                     Margin="0,4" PreviewKeyDown="HotkeyBox_PreviewKeyDown" GotFocus="HotkeyBox_GotFocus"
+                                     ToolTip="Delete the playing library track from disk (asks for confirmation first). Unassigned by default." />
+                            <Button Grid.Row="3" Grid.Column="2" Content="Clear" Margin="8,4" Padding="8,0" Tag="DeleteTrack"
                                     Click="ClearHotkey_Click" />
                         </Grid>
 

@@ -34,6 +34,7 @@ public class HotkeyDuplicateCheckerTests
         s.QuickPlay = new();
         s.FailureDiagnostic = new();
         s.CycleLayouts = new();
+        s.DeleteTrack = new();
         foreach (var slot in s.FavoriteSlots)
             slot.Hotkey = new();
         s.LayoutHotkeys.Clear();
@@ -55,6 +56,7 @@ public class HotkeyDuplicateCheckerTests
         ["quickPlay", "Quick play"],
         ["failureDiagnostic", "Failure diagnostic"],
         ["cycleLayouts", "Cycle layouts"],
+        ["deleteTrack", "Delete playing track"],
         ["fav:0", "Slot 1"],
         ["fav:1", "Slot 2"],
         ["fav:2", "Slot 3"],
@@ -80,6 +82,7 @@ public class HotkeyDuplicateCheckerTests
             case "quickPlay": s.QuickPlay = k; break;
             case "failureDiagnostic": s.FailureDiagnostic = k; break;
             case "cycleLayouts": s.CycleLayouts = k; break;
+            case "deleteTrack": s.DeleteTrack = k; break;
             default:
                 if (id.StartsWith("fav:"))
                     s.FavoriteSlots[int.Parse(id[4..])].Hotkey = k;
@@ -99,7 +102,7 @@ public class HotkeyDuplicateCheckerTests
         foreach (var row in StandardSlots())
             Assert.Contains((string)row[0], ids);
         Assert.Contains("layout:lay1", ids);
-        Assert.Equal(20, ids.Count);
+        Assert.Equal(21, ids.Count);
     }
 
     [Theory]

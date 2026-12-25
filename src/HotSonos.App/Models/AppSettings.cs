@@ -499,6 +499,9 @@ public sealed class AppSettings
     /// <summary>Global hotkey that opens the quick-tag overlay for the playing track.</summary>
     public HotkeyConfig QuickTag { get; set; } = new();
 
+    /// <summary>Global hotkey that deletes the playing library track (after confirmation). Unassigned by default.</summary>
+    public HotkeyConfig DeleteTrack { get; set; } = new();
+
     /// <summary>Global hotkey that opens the quick-play overlay (shuffle + tags + Sonos playlists).</summary>
     public HotkeyConfig QuickPlay { get; set; } = new();
 
@@ -607,6 +610,7 @@ public sealed class AppSettings
             HotsonosAction.QuickPlay => QuickPlay,
             HotsonosAction.FailureDiagnostic => FailureDiagnostic,
             HotsonosAction.CycleLayouts => CycleLayouts,
+            HotsonosAction.DeleteTrack => DeleteTrack,
             _ => new HotkeyConfig(),
         };
     }
@@ -627,6 +631,7 @@ public sealed class AppSettings
         QuickPlay ??= new HotkeyConfig();
         FailureDiagnostic ??= new HotkeyConfig();
         CycleLayouts ??= new HotkeyConfig();
+        DeleteTrack ??= new HotkeyConfig();
         SpeakerLayouts ??= [];
         SpeakerLayouts = SpeakerLayouts
             .Where(l => l is not null && !string.IsNullOrWhiteSpace(l.Name))
