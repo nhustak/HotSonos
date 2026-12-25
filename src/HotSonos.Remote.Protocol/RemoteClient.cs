@@ -296,6 +296,29 @@ public sealed class RemoteClient : IDisposable
     public Task<RemoteCall<RemoteNowTagsResponse>> GetNowTagsAsync(CancellationToken ct) =>
         SendAsync(HttpMethod.Get, "api/now/tags", null, Fast, RemoteJsonContext.Default.RemoteNowTagsResponse, ct);
 
+    /// <summary>Preview deleting the playing library track. Nothing is deleted.</summary>
+    public Task<RemoteCall<RemoteDeletePreviewResponse>> PreviewDeletePlayingAsync(CancellationToken ct) =>
+        SendAsync(HttpMethod.Get, "api/now/delete", null, Fast, RemoteJsonContext.Default.RemoteDeletePreviewResponse, ct);
+
+    /// <summary>Skip past the playing track, then delete the previewed file (and master twin when mapped).</summary>
+    public Task<RemoteCall<RemoteDeleteResponse>> DeletePlayingAsync(string path, CancellationToken ct) =>
+        SendDeleteAsync("api/now/delete", path, ct);
+
+    /// <summary>Preview deleting one Library track. Nothing is deleted.</summary>
+    public Task<RemoteCall<RemoteDeletePreviewResponse>> PreviewDeleteLibraryAsync(string path, CancellationToken ct) =>
+        SendAsync(HttpMethod.Get, "api/library/delete?path=" + Uri.EscapeDataString(path ?? ""), null, Fast, RemoteJsonContext.Default.RemoteDeletePreviewResponse, ct);
+
+    /// <summary>Delete one Library track from disk (and master twin when mapped).</summary>
+    public Task<RemoteCall<RemoteDeleteResponse>> DeleteLibraryAsync(string path, CancellationToken ct) =>
+        SendDeleteAsync("api/library/delete", path, ct);
+
+    Task<RemoteCall<RemoteDeleteResponse>> SendDeleteAsync(string route, string path, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(new RemoteDeleteBody { Path = path }, RemoteJsonContext.Default.RemoteDeleteBody);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        return SendAsync(HttpMethod.Post, route, content, Slow, RemoteJsonContext.Default.RemoteDeleteResponse, ct);
+    }
+
     public Task<RemoteCall<RemoteCommandResponse>> ToggleNowTagAsync(string key, CancellationToken ct) =>
         PostAsync("api/now/tags", new RemoteKeyBody { Key = key }, RemoteJsonContext.Default.RemoteKeyBody, Slow, ct);
 

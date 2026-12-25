@@ -83,7 +83,7 @@ public class PhoneRowActionTests
     {
         Assert.Empty(LibraryRowActions.Buttons);
         Assert.Equal(["Play now", "Play next", "Add to queue"], LibraryRowActions.Sheet(tags: false));
-        Assert.Equal(["Play now", "Play next", "Add to queue", "Toggle tag"], LibraryRowActions.Sheet(tags: true));
+        Assert.Equal(["Play now", "Play next", "Add to queue", "Toggle tag", "Delete track"], LibraryRowActions.Sheet(tags: true));
         Assert.DoesNotContain("Wipe queue", LibraryRowActions.Sheet(tags: true));
         Assert.DoesNotContain("Queue", LibraryRowActions.Sheet(tags: true));
     }

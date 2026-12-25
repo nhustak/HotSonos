@@ -135,6 +135,21 @@ sealed class LibraryPage : RemotePage
             await ToggleAsync(track);
         else if (pick is LibraryRowActions.PlayNow or LibraryRowActions.PlayNext or LibraryRowActions.AddToQueue)
             await PlayPcAsync(track, pick);
+        else if (pick == LibraryRowActions.DeleteTrack)
+            await DeleteAsync(track);
+    }
+
+    async Task DeleteAsync(RemoteTrackDto track)
+    {
+        var text = await DeleteTrackFlow.RunAsync(
+            this,
+            () => AppServices.Client.PreviewDeleteLibraryAsync(track.Path, CancellationToken.None),
+            path => AppServices.Client.DeleteLibraryAsync(path, CancellationToken.None),
+            playing: false);
+        if (text is null)
+            return;
+        await SearchAsync(reset: true);
+        _status.Text = text;
     }
 
     Task PlayPcAsync(RemoteTrackDto track, string action) => action switch
