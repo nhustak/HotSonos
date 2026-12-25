@@ -98,6 +98,7 @@ public static class HotkeySlots
             new("quickPlay", "Quick play", s.QuickPlay),
             new("failureDiagnostic", "Failure diagnostic", s.FailureDiagnostic),
             new("cycleLayouts", "Cycle layouts", s.CycleLayouts),
+            new("deleteTrack", "Delete playing track", s.DeleteTrack),
         };
 
         for (var i = 0; i < s.FavoriteSlots.Count; i++)

@@ -1191,7 +1191,44 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (action == HotsonosAction.DeleteTrack)
+        {
+            _ = DeletePlayingTrackFromHotkeyAsync();
+            return;
+        }
+
         await ExecuteActionAsync(action);
+    }
+
+    /// <summary>
+    /// Delete playing track hotkey: same confirm-then-delete flow as the Control trash button.
+    /// Creates the main window if needed but does not show it; the confirmations get a
+    /// topmost owner when the window is hidden so they are never stranded behind other windows.
+    /// </summary>
+    private async Task DeletePlayingTrackFromHotkeyAsync()
+    {
+        try
+        {
+            if (_mainWindow is null)
+            {
+                _mainWindow = new MainWindow(_sonos, _store, _settings, _library, ApplyBindings, OnRoomChangedFromWindow,
+                    action => ExecuteActionAsync(action),
+                    mcpEndpoint: () => _mcpHost?.Endpoint ?? _mcpState?.Endpoint,
+                    remoteEndpoint: () => _remoteHost?.IsRunning == true ? _remoteHost.Endpoint : null,
+                    onRemoteSettingsChanged: () => _ = EnsureRemoteBoundAsync(),
+                    showQuickTag: () => _ = ShowQuickTagOverlayAsync(),
+                    applyLayout: id => ApplySpeakerLayoutByIdAsync(id));
+                _mainWindow.SettingsSaved += (_, _) => _speakerWatcherGate?.Apply(_settings.ShowSpeakerOfflineNotifications);
+                _mainWindow.HideToTrayRequested += (_, _) => _mainWindow?.Hide();
+                _mainWindow.Closing += OnMainWindowClosing;
+            }
+
+            await _mainWindow.DeletePlayingTrackAsync(fromHotkey: true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Delete playing track hotkey failed", ex);
+        }
     }
 
     /// <summary>

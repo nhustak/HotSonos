@@ -4,6 +4,10 @@ namespace HotSonos.App.Library;
 public static class SonosPath
 {
     public const string CifsPrefix = "x-file-cifs://";
+    public const string XFileSmbPrefix = "x-file-smb://";
+    public const string SmbPrefix = "smb://";
+
+    private static readonly string[] UriPrefixes = [CifsPrefix, XFileSmbPrefix, SmbPrefix];
 
     public static bool TryToUnc(string? uriOrPath, out string unc)
     {
@@ -12,7 +16,8 @@ public static class SonosPath
             return false;
 
         var s = uriOrPath.Trim();
-        if (!s.StartsWith(CifsPrefix, StringComparison.OrdinalIgnoreCase))
+        var prefix = UriPrefixes.FirstOrDefault(p => s.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        if (prefix is null)
         {
             if (s.StartsWith(@"\\", StringComparison.Ordinal))
             {
@@ -24,7 +29,12 @@ public static class SonosPath
 
         try
         {
-            var decoded = Uri.UnescapeDataString(s[CifsPrefix.Length..]);
+            var rest = s[prefix.Length..];
+            // Drop any query string or fragment Sonos may append.
+            var cut = rest.IndexOfAny(['?', '#']);
+            if (cut >= 0)
+                rest = rest[..cut];
+            var decoded = Uri.UnescapeDataString(rest);
             decoded = decoded.Replace('/', '\\').TrimStart('\\');
             if (string.IsNullOrWhiteSpace(decoded))
                 return false;
@@ -35,6 +45,15 @@ public static class SonosPath
         {
             return false;
         }
+    }
+
+    /// <summary>True when the value is a Sonos library URI (cifs or smb scheme) rather than a UNC path.</summary>
+    public static bool IsLibraryUri(string? uriOrPath)
+    {
+        if (string.IsNullOrWhiteSpace(uriOrPath))
+            return false;
+        var s = uriOrPath.Trim();
+        return UriPrefixes.Any(p => s.StartsWith(p, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

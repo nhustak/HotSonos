@@ -286,6 +286,9 @@ Sonos speakers expose a local UPnP/SOAP server on **TCP 1400**, discoverable via
 | Previous / Next | Ctrl+Alt+F10 / F11 |
 | Volume up / down / mute | Ctrl+Alt+↑ / ↓ / M |
 | Level all / Fresh start / favorite slots | Unassigned |
+| Delete playing track | Unassigned |
+
+Delete playing track (Control trash button or its hotkey) resolves the playing x-file-cifs / SMB URI through the library cache, or straight to the UNC file when the cache has no row. It asks for the same two confirmations either way; the hotkey shows them on top even when the window is hidden. The master twin is deleted only when the track's library root has a master mapping.
 
 A key combo can be assigned to only one action (including favorite slots and per-layout hotkeys). Capturing a combo that another action already uses is rejected and the box keeps its previous value; Save is blocked while any two actions share a combo.
 

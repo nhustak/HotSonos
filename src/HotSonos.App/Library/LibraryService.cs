@@ -866,6 +866,44 @@ public sealed class LibraryService : IDisposable
     }
 
     /// <summary>
+    /// Resolve the playing track's Sonos URI (or path) to its library file path.
+    /// Uses the library cache when the track is indexed; otherwise converts the
+    /// <c>x-file-cifs</c> / SMB URI straight to its UNC path when that file exists on disk,
+    /// so delete works without a rescan. No master mapping is needed.
+    /// </summary>
+    public LibraryTrack? ResolvePlayingLibraryTrack(string? uriOrPath)
+    {
+        if (string.IsNullOrWhiteSpace(uriOrPath))
+            return null;
+
+        var cached = FindBySonosUri(uriOrPath) ?? GetTrack(uriOrPath);
+        if (cached is not null && !string.IsNullOrWhiteSpace(cached.Path))
+            return cached;
+
+        if (!SonosPath.TryToUnc(uriOrPath, out var unc))
+            return null;
+
+        try { unc = Path.GetFullPath(unc); }
+        catch { /* keep */ }
+
+        var roots = _settings().EnsureShape().SonosLibraryRoots;
+        if (!IsUnderAnyRoot(unc, roots))
+            return null;
+
+        try
+        {
+            if (!File.Exists(unc))
+                return null;
+        }
+        catch
+        {
+            return null;
+        }
+
+        return new LibraryTrack { Path = unc, Title = Path.GetFileNameWithoutExtension(unc) };
+    }
+
+    /// <summary>
     /// Permanently delete a Sonos-library track from disk and cache.
     /// When a master twin is linked or auto-matched under a mapping, that file is deleted too.
     /// </summary>
@@ -883,6 +921,8 @@ public sealed class LibraryService : IDisposable
         }
 
         path = path.Trim();
+        if (SonosPath.IsLibraryUri(path) && SonosPath.TryToUnc(path, out var uncFromUri))
+            path = uncFromUri;
         var s = _settings().EnsureShape();
         var roots = s.SonosLibraryRoots;
         if (roots.Count == 0)
@@ -926,12 +966,16 @@ public sealed class LibraryService : IDisposable
                     masterPath = match.Path;
             }
 
-            // Never delete master unless it's under a configured master root.
+            // A master twin only applies when this track's library root has a master mapping.
+            // No mapping means the song lives in one place: delete the library file only.
+            var mappedMasterRoot = s.ResolveMasterRootForSonosPath(fullPath);
             if (masterPath is not null)
             {
-                var allowed = s.ListMasterRoots()
-                    .Any(r => IsUnderRoot(masterPath, r));
-                if (!allowed)
+                if (string.IsNullOrWhiteSpace(mappedMasterRoot))
+                {
+                    masterPath = null;
+                }
+                else if (!IsUnderRoot(masterPath, mappedMasterRoot))
                 {
                     AppLog.Warn($"Master delete skipped (not under mapped master root): {masterPath}");
                     masterPath = null;
