@@ -71,6 +71,20 @@ public sealed class TagPurgeResult
 }
 
 /// <summary>Result of permanently deleting a library track (and optional master twin).</summary>
+/// <summary>Files a delete of one library track would remove. Nothing is deleted to build this.</summary>
+public sealed class TrackDeletePreview
+{
+    public bool Ok { get; init; }
+    public string Path { get; init; } = "";
+    public string? Title { get; init; }
+    public string? Artist { get; init; }
+
+    /// <summary>Master twin that would also be deleted, or null when only the library file goes.</summary>
+    public string? MasterPath { get; init; }
+
+    public bool FileExists { get; init; }
+    public string? Error { get; init; }
+}
 public sealed class TrackDeleteResult
 {
     public bool Ok { get; init; }

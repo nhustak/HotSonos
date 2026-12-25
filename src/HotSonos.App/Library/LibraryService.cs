@@ -904,6 +904,85 @@ public sealed class LibraryService : IDisposable
     }
 
     /// <summary>
+    /// Master twin that <see cref="DeleteTrack"/> would delete with this library file:
+    /// the linked or auto-matched master, only when the track's library root has a master mapping
+    /// and the twin lives under that mapped master root. Null when only the library file goes.
+    /// </summary>
+    private string? ResolveMasterTwinForDelete(string fullPath, LibraryTrack? cached, AppSettings s)
+    {
+        string? masterPath = null;
+        if (!string.IsNullOrWhiteSpace(cached?.MasterPath) && File.Exists(cached.MasterPath))
+        {
+            masterPath = cached.MasterPath;
+        }
+        else
+        {
+            var match = FindMasterMatch(fullPath);
+            if (match.Found && !string.IsNullOrWhiteSpace(match.Path) && File.Exists(match.Path))
+                masterPath = match.Path;
+        }
+
+        // A master twin only applies when this track's library root has a master mapping.
+        // No mapping means the song lives in one place: delete the library file only.
+        var mappedMasterRoot = s.ResolveMasterRootForSonosPath(fullPath);
+        if (masterPath is not null)
+        {
+            if (string.IsNullOrWhiteSpace(mappedMasterRoot))
+            {
+                masterPath = null;
+            }
+            else if (!IsUnderRoot(masterPath, mappedMasterRoot))
+            {
+                AppLog.Warn($"Master delete skipped (not under mapped master root): {masterPath}");
+                masterPath = null;
+            }
+        }
+
+        return masterPath;
+    }
+
+    /// <summary>
+    /// What deleting this library track would remove, without deleting anything.
+    /// Same path and master-twin rules as <see cref="DeleteTrack"/>, so a confirmation can list the files.
+    /// </summary>
+    public TrackDeletePreview PreviewDelete(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return new TrackDeletePreview { Ok = false, Path = path ?? "", Error = "path is required" };
+
+        path = path.Trim();
+        if (SonosPath.IsLibraryUri(path) && SonosPath.TryToUnc(path, out var uncFromUri))
+            path = uncFromUri;
+        var s = _settings().EnsureShape();
+        var roots = s.SonosLibraryRoots;
+        if (roots.Count == 0)
+            return new TrackDeletePreview { Ok = false, Path = path, Error = "No Sonos library roots configured." };
+
+        var cached = _db.GetByPath(path) ?? _db.FindBySonosUriOrUnc(path);
+        var fullPath = cached?.Path ?? path;
+        try { fullPath = Path.GetFullPath(fullPath); }
+        catch { /* keep */ }
+
+        if (!IsUnderAnyRoot(fullPath, roots))
+            return new TrackDeletePreview { Ok = false, Path = fullPath, Error = "Path is not under a configured Sonos library root." };
+
+        bool exists;
+        try { exists = File.Exists(fullPath); }
+        catch { exists = false; }
+        if (!exists && cached is null)
+            return new TrackDeletePreview { Ok = false, Path = fullPath, Error = "Library file not found." };
+
+        return new TrackDeletePreview
+        {
+            Ok = true,
+            Path = fullPath,
+            Title = cached?.Title,
+            Artist = cached?.Artist,
+            MasterPath = ResolveMasterTwinForDelete(fullPath, cached, s),
+            FileExists = exists,
+        };
+    }
+    /// <summary>
     /// Permanently delete a Sonos-library track from disk and cache.
     /// When a master twin is linked or auto-matched under a mapping, that file is deleted too.
     /// </summary>
@@ -952,36 +1031,7 @@ public sealed class LibraryService : IDisposable
             };
         }
 
-        string? masterPath = null;
-        if (deleteMaster)
-        {
-            if (!string.IsNullOrWhiteSpace(cached?.MasterPath) && File.Exists(cached.MasterPath))
-            {
-                masterPath = cached.MasterPath;
-            }
-            else
-            {
-                var match = FindMasterMatch(fullPath);
-                if (match.Found && !string.IsNullOrWhiteSpace(match.Path) && File.Exists(match.Path))
-                    masterPath = match.Path;
-            }
-
-            // A master twin only applies when this track's library root has a master mapping.
-            // No mapping means the song lives in one place: delete the library file only.
-            var mappedMasterRoot = s.ResolveMasterRootForSonosPath(fullPath);
-            if (masterPath is not null)
-            {
-                if (string.IsNullOrWhiteSpace(mappedMasterRoot))
-                {
-                    masterPath = null;
-                }
-                else if (!IsUnderRoot(masterPath, mappedMasterRoot))
-                {
-                    AppLog.Warn($"Master delete skipped (not under mapped master root): {masterPath}");
-                    masterPath = null;
-                }
-            }
-        }
+        var masterPath = deleteMaster ? ResolveMasterTwinForDelete(fullPath, cached, s) : null;
 
         var sonosDeleted = false;
         var masterDeleted = false;

@@ -3,7 +3,7 @@ namespace HotSonos.Remote.Protocol;
 /// <summary>
 /// Library song row. Tap is Play now (insert after the current track and
 /// skip to it; the rest of the queue stays). The ⋮ menu has Play now,
-/// Play next, Add to queue, and Toggle tag when talking to the PC.
+/// Play next, Add to queue, Toggle tag, and Delete track when talking to the PC.
 /// </summary>
 public static class LibraryRowActions
 {
@@ -15,6 +15,8 @@ public static class LibraryRowActions
 
     public const string ToggleTag = "Toggle tag";
 
+    public const string DeleteTrack = DeleteTrackCopy.Action;
+
     /// <summary>Visible height of one song row, in device-independent pixels.</summary>
     public const double RowHeight = 48;
 
@@ -23,7 +25,7 @@ public static class LibraryRowActions
 
     public static IReadOnlyList<string> Sheet(bool tags) =>
         tags
-            ? [PlayNow, PlayNext, AddToQueue, ToggleTag]
+            ? [PlayNow, PlayNext, AddToQueue, ToggleTag, DeleteTrack]
             : [PlayNow, PlayNext, AddToQueue];
 }
 

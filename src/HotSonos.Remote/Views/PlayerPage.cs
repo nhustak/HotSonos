@@ -163,6 +163,8 @@ sealed class PlayerPage : RemotePage
             done: "Levels set"));
         var quickTag = RemoteUi.Button("Quick tag", QuickTagAsync);
         SemanticProperties.SetDescription(quickTag, "Quick tag");
+        var deleteTrack = RemoteUi.Button(DeleteTrackCopy.Action, DeleteTrackAsync);
+        SemanticProperties.SetDescription(deleteTrack, DeleteTrackCopy.Action);
         _tagStatus.HorizontalTextAlignment = TextAlignment.Center;
 
         var meta = new VerticalStackLayout
@@ -180,7 +182,7 @@ sealed class PlayerPage : RemotePage
             Padding = new Thickness(4, 0, 4, 4),
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Start,
-            Children = { _artFrame, meta, transport, stepRow, _slider, level, quickTag, _tagStatus },
+            Children = { _artFrame, meta, transport, stepRow, _slider, level, quickTag, deleteTrack, _tagStatus },
         };
         var scroll = new ScrollView
         {
@@ -410,6 +412,27 @@ sealed class PlayerPage : RemotePage
             ? (toggled.Value?.Message ?? "Updated")
             : (toggled.Value?.Error ?? toggled.Detail ?? "Tag failed");
         Toasts.Show(_tagStatus.Text);
+    }
+
+    async Task DeleteTrackAsync()
+    {
+        if (!AppServices.Link.DrivePc || !AppServices.Link.OnPc)
+        {
+            _tagStatus.Text = DeleteTrackCopy.NeedsPc;
+            Toasts.Show(_tagStatus.Text);
+            return;
+        }
+
+        var text = await DeleteTrackFlow.RunAsync(
+            this,
+            () => AppServices.Client.PreviewDeletePlayingAsync(CancellationToken.None),
+            path => AppServices.Client.DeletePlayingAsync(path, CancellationToken.None),
+            playing: true).ConfigureAwait(true);
+        if (text is null)
+            return;
+        _tagStatus.Text = text;
+        Toasts.Show(text);
+        await AppServices.Live.PullNowAsync().ConfigureAwait(true);
     }
 
     protected override void OnStatus(RemoteStatusResponse? status)

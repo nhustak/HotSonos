@@ -62,6 +62,9 @@ namespace HotSonos.Remote.Protocol;
 [JsonSerializable(typeof(RemoteLayoutDto))]
 [JsonSerializable(typeof(List<RemoteLayoutDto>))]
 [JsonSerializable(typeof(RemoteLayoutSaveBody))]
+[JsonSerializable(typeof(RemoteDeletePreviewResponse))]
+[JsonSerializable(typeof(RemoteDeleteBody))]
+[JsonSerializable(typeof(RemoteDeleteResponse))]
 public partial class RemoteJsonContext : JsonSerializerContext
 {
 }

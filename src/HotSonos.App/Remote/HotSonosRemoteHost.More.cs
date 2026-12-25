@@ -630,7 +630,148 @@ public sealed partial class HotSonosRemoteHost
             }
         });
 
+        // Delete track from the phone. Preview lists the files; delete takes the previewed path.
+        app.MapGet("/api/now/delete", async () =>
+            Results.Json(await PreviewPlayingDeleteAsync(state).ConfigureAwait(false), RemoteApi.Json));
+
+        app.MapPost("/api/now/delete", async (HttpContext ctx) =>
+        {
+            var body = await ReadJson<RemoteDeleteBody>(ctx).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(body?.Path))
+                return BadJson();
+            return Results.Json(await DeletePlayingAsync(state, body.Path.Trim()).ConfigureAwait(false), RemoteApi.Json);
+        });
+
+        app.MapGet("/api/library/delete", (HttpContext ctx) =>
+            Results.Json(PreviewLibraryDelete(state, ctx.Request.Query["path"].ToString()), RemoteApi.Json));
+
+        app.MapPost("/api/library/delete", async (HttpContext ctx) =>
+        {
+            var body = await ReadJson<RemoteDeleteBody>(ctx).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(body?.Path))
+                return BadJson();
+            return Results.Json(DeleteLibrary(state, body.Path.Trim()), RemoteApi.Json);
+        });
+
         _ = hooks;
+    }
+
+    /// <summary>
+    /// Playing track for Delete track. Live fetch first, like the PC Control trash button and hotkey,
+    /// falling back to the last now-playing snapshot.
+    /// </summary>
+    private static async Task<NowPlaying?> PlayingForDeleteAsync(HotSonosMcpState state)
+    {
+        NowPlaying? np = null;
+        try
+        {
+            var live = await state.Sonos.FetchNowPlayingAsync().ConfigureAwait(false);
+            if (live is not null && !live.IsEmpty)
+                np = live;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Remote delete track: live now-playing fetch failed", ex);
+        }
+
+        if (np is null && state.GetLastNowPlaying() is { IsEmpty: false } cached)
+            np = cached;
+        return np;
+    }
+
+    private static RemoteDeletePreviewResponse CannotDelete(string message) =>
+        new(true, false, null, null, null, null, message);
+
+    private static async Task<RemoteDeletePreviewResponse> PreviewPlayingDeleteAsync(HotSonosMcpState state)
+    {
+        if (state.Library is null)
+            return CannotDelete(DeleteTrackCopy.LibraryUnavailable);
+
+        var np = await PlayingForDeleteAsync(state).ConfigureAwait(false);
+        if (np is null || string.IsNullOrWhiteSpace(np.TrackUri))
+            return CannotDelete(DeleteTrackCopy.NothingPlaying);
+
+        var track = state.Library.ResolvePlayingLibraryTrack(np.TrackUri);
+        if (string.IsNullOrWhiteSpace(track?.Path))
+            return CannotDelete(DeleteTrackCopy.NotLibraryTrack);
+
+        var preview = state.Library.PreviewDelete(track!.Path);
+        if (!preview.Ok)
+            return CannotDelete(preview.Error ?? DeleteTrackCopy.NotLibraryTrack);
+
+        var title = string.IsNullOrWhiteSpace(np.Title) ? (track.Title ?? preview.Title) : np.Title;
+        var artist = string.IsNullOrWhiteSpace(np.Artist) ? (track.Artist ?? preview.Artist) : np.Artist;
+        return new RemoteDeletePreviewResponse(true, true, preview.Path, preview.MasterPath, title, artist, null);
+    }
+
+    private static RemoteDeletePreviewResponse PreviewLibraryDelete(HotSonosMcpState state, string? path)
+    {
+        if (state.Library is null)
+            return CannotDelete(DeleteTrackCopy.LibraryUnavailable);
+        if (string.IsNullOrWhiteSpace(path))
+            return CannotDelete("path is required");
+
+        var preview = state.Library.PreviewDelete(path);
+        if (!preview.Ok)
+            return CannotDelete((preview.Error ?? "x"));
+
+        var title = string.IsNullOrWhiteSpace(preview.Title) ? System.IO.Path.GetFileName(preview.Path) : preview.Title;
+        return new RemoteDeletePreviewResponse(true, true, preview.Path, preview.MasterPath, title, preview.Artist, null);
+    }
+
+    /// <summary>
+    /// Delete the playing library track the phone confirmed. Refuses when the playing track changed
+    /// since the preview. Skips to the next track first, then deletes, as the PC does.
+    /// </summary>
+    private static async Task<RemoteDeleteResponse> DeletePlayingAsync(HotSonosMcpState state, string expectedPath)
+    {
+        var preview = await PreviewPlayingDeleteAsync(state).ConfigureAwait(false);
+        if (!preview.CanDelete || string.IsNullOrWhiteSpace(preview.Path))
+            return new RemoteDeleteResponse(false, null, preview.Message ?? DeleteTrackCopy.NotLibraryTrack, null, false, false, null);
+
+        if (!SamePath(preview.Path, expectedPath))
+            return new RemoteDeleteResponse(false, null, DeleteTrackCopy.TrackChanged, preview.Path, false, false, null);
+
+        // Skip past this track so Sonos isn't holding the file open as hard.
+        try
+        {
+            await state.ExecuteActionAsync(HotsonosAction.Next).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Remote next before delete failed (continuing)", ex);
+        }
+
+        return ToDeleteResponse(state.Library!.DeleteTrack(preview.Path, deleteMaster: true));
+    }
+
+    /// <summary>Delete one Library track, as the PC Library tab does (no skip).</summary>
+    private static RemoteDeleteResponse DeleteLibrary(HotSonosMcpState state, string path)
+    {
+        if (state.Library is null)
+            return new RemoteDeleteResponse(false, null, DeleteTrackCopy.LibraryUnavailable, path, false, false, null);
+
+        var preview = state.Library.PreviewDelete(path);
+        if (!preview.Ok)
+            return new RemoteDeleteResponse(false, null, preview.Error ?? "Not a deletable library track.", path, false, false, null);
+
+        return ToDeleteResponse(state.Library.DeleteTrack(preview.Path, deleteMaster: true));
+    }
+
+    private static RemoteDeleteResponse ToDeleteResponse(TrackDeleteResult result) =>
+        new(result.Ok, result.Message, result.Ok ? null : result.Error ?? result.Message,
+            result.Path, result.SonosDeleted, result.MasterDeleted, result.MasterDeleted ? result.MasterPath : null);
+
+    private static bool SamePath(string a, string b)
+    {
+        static string Norm(string p)
+        {
+            p = p.Trim();
+            try { p = System.IO.Path.GetFullPath(p); } catch { /* keep */ }
+            return p.TrimEnd('\\');
+        }
+
+        return string.Equals(Norm(a), Norm(b), StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task<string?> StartControlShuffleAsync(HotSonosMcpState state, CancellationToken ct)
